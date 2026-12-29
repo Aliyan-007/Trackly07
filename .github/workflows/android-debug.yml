@@ -167,6 +167,10 @@ jobs:
             verify = $env:VERIFY_OUTCOME
             upload = $env:UPLOAD_OUTCOME
           }
-          $body = @{ value = ($result | ConvertTo-Json -Depth 4 -Compress) } | ConvertTo-Json -Depth 4 -Compress
-          $body | gh api "repos/$repo/actions/variables/TRACKLY_ANDROID_BUILD_RESULT" --method PUT --input -
+          $result | ConvertTo-Json -Depth 4 | Set-Content -Path (Join-Path $env:GITHUB_WORKSPACE 'android-build-result.json') -Encoding utf8
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add android-build-result.json
+          git commit -m "Record Android build result $env:GITHUB_RUN_ID"
+          git push origin "HEAD:$env:GITHUB_REF_NAME"
           if ($LASTEXITCODE -ne 0) { throw 'Could not record build result' }
