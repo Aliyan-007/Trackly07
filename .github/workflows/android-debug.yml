@@ -2,9 +2,10 @@ name: Trackly Android debug APK
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - arena/74ed698d-trackly07
+
+permissions:
+  contents: write
+  actions: write
 
 jobs:
   assemble-debug:
@@ -64,20 +65,26 @@ jobs:
           Set-Content -Path android/local.properties -Value "sdk.dir=$sdkPath" -Encoding ascii
 
       - name: Assemble debug APK
+        id: assemble
         working-directory: android
         shell: cmd
         run: |
           @echo off
           set "PATH=%CD%;%PATH%"
-          gradlew.bat :app:assembleDebug --no-daemon
+          gradlew.bat :app:assembleDebug --no-daemon > "%GITHUB_WORKSPACE%\android-build.log" 2>&1
+          exit /b %ERRORLEVEL%
 
       - name: Copy APK to deliverable path
+        id: copy
+        if: steps.assemble.outcome == 'success'
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path dist/apk | Out-Null
           Copy-Item -Path android/app/build/outputs/apk/debug/app-debug.apk -Destination dist/apk/Trackly-debug.apk -Force
 
       - name: Verify APK package and debug signature
+        id: verify
+        if: steps.copy.outcome == 'success'
         shell: pwsh
         run: |
           $apk = Join-Path (Get-Location) 'dist/apk/Trackly-debug.apk'
@@ -92,9 +99,74 @@ jobs:
           Get-FileHash -Path $apk -Algorithm SHA256
 
       - name: Upload debug APK artifact
+        id: upload
+        if: steps.verify.outcome == 'success'
         uses: actions/upload-artifact@v7
         with:
           name: trackly-debug-apk
           path: dist/apk/Trackly-debug.apk
           if-no-files-found: error
           retention-days: 7
+
+      - name: Record build result through GitHub API
+        if: always()
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ASSEMBLE_OUTCOME: ${{ steps.assemble.outcome }}
+          COPY_OUTCOME: ${{ steps.copy.outcome }}
+          VERIFY_OUTCOME: ${{ steps.verify.outcome }}
+          UPLOAD_OUTCOME: ${{ steps.upload.outcome }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $repo = $env:GITHUB_REPOSITORY
+          $logPath = Join-Path $env:GITHUB_WORKSPACE 'android-build.log'
+          $apkPath = Join-Path $env:GITHUB_WORKSPACE 'dist/apk/Trackly-debug.apk'
+          $logBlob = ''
+          $apkBlob = ''
+          $errorMessage = ''
+
+          function New-Blob([string]$path) {
+            $bytes = [System.IO.File]::ReadAllBytes($path)
+            $body = @{
+              content = [System.Convert]::ToBase64String($bytes)
+              encoding = 'base64'
+            } | ConvertTo-Json -Depth 4 -Compress
+            $response = $body | gh api "repos/$repo/git/blobs" --method POST --input -
+            if ($LASTEXITCODE -ne 0) { throw 'Git blob creation failed' }
+            return ($response | ConvertFrom-Json).sha
+          }
+
+          try {
+            if (Test-Path $logPath) { $logBlob = New-Blob $logPath }
+          } catch {
+            $errorMessage += "Log blob: $($_.Exception.Message) "
+          }
+          try {
+            if (Test-Path $apkPath) { $apkBlob = New-Blob $apkPath }
+          } catch {
+            $errorMessage += "APK blob: $($_.Exception.Message) "
+          }
+
+          $status = 'failure'
+          if ($env:ASSEMBLE_OUTCOME -eq 'success' -and
+              $env:COPY_OUTCOME -eq 'success' -and
+              $env:VERIFY_OUTCOME -eq 'success' -and
+              $env:UPLOAD_OUTCOME -eq 'success' -and $apkBlob) {
+            $status = 'success'
+          }
+          $result = @{
+            status = $status
+            runId = $env:GITHUB_RUN_ID
+            logBlob = $logBlob
+            apkBlob = $apkBlob
+            error = $errorMessage
+            assemble = $env:ASSEMBLE_OUTCOME
+            copy = $env:COPY_OUTCOME
+            verify = $env:VERIFY_OUTCOME
+            upload = $env:UPLOAD_OUTCOME
+          }
+          $body = @{ value = ($result | ConvertTo-Json -Depth 4 -Compress) } | ConvertTo-Json -Depth 4 -Compress
+          $body | gh api "repos/$repo/actions/variables/TRACKLY_ANDROID_BUILD_RESULT" --method PUT --input -
+          if ($LASTEXITCODE -ne 0) { throw 'Could not record build result' }
