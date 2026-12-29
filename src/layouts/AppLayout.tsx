@@ -1,5 +1,5 @@
 import logo from '../assets/trackly-logo.png';
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { Link, useLocation } from 'wouter';
 import {
@@ -13,127 +13,127 @@ import {
   BookHeart,
   Files,
   Sparkles,
+  MoreHorizontal,
+  LogOut,
 } from '../components/shared/Icons';
+import { Modal } from '../components/ui/Modal';
+
 const nav = [
-  ['/app', 'Overview', LayoutDashboard],
-  ['/timetable', 'Timetable', CalendarDays],
-  ['/tasks', 'Tasks', CheckSquare],
-  ['/habits', 'Habits', BookOpen],
-  ['/analytics', 'Insights', ChartNoAxesCombined],
-  ['/notes', 'Notes', StickyNote],
-  ['/journal', 'Journal', BookHeart],
-  ['/study-files', 'Study Files', Files],
-  ['/assistant', 'AI companion', Sparkles],
+  { href: '/app', label: 'Overview', Icon: LayoutDashboard },
+  { href: '/timetable', label: 'Timetable', Icon: CalendarDays },
+  { href: '/tasks', label: 'Tasks', Icon: CheckSquare },
+  { href: '/habits', label: 'Habits', Icon: BookOpen },
+  { href: '/analytics', label: 'Insights', Icon: ChartNoAxesCombined },
+  { href: '/notes', label: 'Notes', Icon: StickyNote },
+  { href: '/journal', label: 'Journal', Icon: BookHeart },
+  { href: '/study-files', label: 'Study Files', Icon: Files },
+  { href: '/assistant', label: 'AI companion', Icon: Sparkles },
 ] as const;
+const settingsNav = { href: '/settings', label: 'Settings', Icon: Settings } as const;
+const primaryNav = [nav[0], nav[1], nav[2]];
+const moreNav = [...nav.slice(3), settingsNav];
+
 export function AppLayout({ children }: { children: ReactNode }) {
-  const [loc] = useLocation();
+  const [location] = useLocation();
+  const [moreOpen, setMoreOpen] = useState(false);
   const { user, signOut } = useAuth();
   const displayName =
     user?.user_metadata?.full_name || user?.email?.split('@')[0] || 'Demo student';
+
+  useEffect(() => setMoreOpen(false), [location]);
+
   return (
-    <div className="app-shell" style={{ display: 'flex' }}>
-      <aside
-        className="desktop-sidebar"
-        style={{
-          width: 238,
-          padding: '28px 16px',
-          borderRight: '1px solid #e8e8e4',
-          position: 'fixed',
-          height: '100vh',
-          background: '#fafaf8',
-        }}
-      >
-        <Link
-          href="/app"
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 10,
-            padding: '0 12px 28px',
-            textDecoration: 'none',
-            color: '#242424',
-          }}
-        >
+    <div className="app-shell">
+      <aside className="desktop-sidebar">
+        <Link href="/app" className="sidebar-brand">
           <img src={logo} className="brand-logo" alt="Trackly logo" />
-          <b className="trackly-word" style={{ letterSpacing: '-.4px' }}>
-            Trackly
-          </b>
+          <b className="trackly-word">Trackly</b>
         </Link>
-        <nav>
-          {nav.map(([href, label, Icon]) => (
-            <Link key={href} href={href} className={'nav-link ' + (loc === href ? 'active' : '')}>
+        <nav className="sidebar-nav" aria-label="Workspace">
+          {nav.map(({ href, label, Icon }) => (
+            <Link
+              key={href}
+              href={href}
+              className={'nav-link ' + (location === href ? 'active' : '')}
+            >
               <Icon size={17} />
               {label}
             </Link>
           ))}
         </nav>
-        <div style={{ marginTop: 26, paddingTop: 22, borderTop: '1px solid #e8e8e4' }}>
-          <Link href="/settings" className={'nav-link ' + (loc === '/settings' ? 'active' : '')}>
+        <div className="sidebar-settings">
+          <Link
+            href="/settings"
+            className={'nav-link ' + (location === '/settings' ? 'active' : '')}
+          >
             <Settings size={17} />
             Settings
           </Link>
         </div>
-        <div
-          style={{
-            position: 'absolute',
-            bottom: 28,
-            left: 28,
-            right: 28,
-            padding: 12,
-            background: '#f0f0ed',
-            borderRadius: 12,
-            fontSize: 12,
-            color: '#666',
-          }}
-        >
-          <b style={{ color: '#333', display: 'block', marginBottom: 4 }}>{displayName}</b>
-          <button
-            onClick={() => signOut()}
-            style={{
-              border: 0,
-              background: 'transparent',
-              padding: 0,
-              color: '#666',
-              fontSize: 12,
-            }}
-          >
+        <div className="sidebar-account">
+          <b>{displayName}</b>
+          <button type="button" onClick={() => void signOut()}>
             Log out
           </button>
         </div>
       </aside>
-      <main style={{ marginLeft: 238, width: 'calc(100% - 238px)', minHeight: '100vh' }}>
-        {children}
-      </main>
-      <div
-        className="mobile-nav"
-        style={{
-          display: 'none',
-          position: 'fixed',
-          bottom: 12,
-          left: 12,
-          right: 12,
-          zIndex: 10,
-          justifyContent: 'space-around',
-          padding: 8,
-          background: '#252526',
-          borderRadius: 16,
-          boxShadow: '0 8px 24px #0003',
-        }}
-      >
-        {[...nav, ['/settings', 'Settings', Settings] as const].map(([href, label, Icon]) => (
+
+      <main className="app-main">{children}</main>
+
+      <nav className="mobile-nav" aria-label="Primary navigation">
+        {primaryNav.map(({ href, label, Icon }) => (
           <Link
             key={href}
             href={href}
-            aria-label={label}
-            style={{ color: loc === href ? 'white' : '#aaa', padding: 8 }}
+            className={'mobile-nav-link ' + (location === href ? 'active' : '')}
+            aria-current={location === href ? 'page' : undefined}
           >
-            <Icon size={19} />
+            <Icon size={20} />
+            <span>{label === 'Timetable' ? 'Calendar' : label}</span>
           </Link>
         ))}
-      </div>
+        <button
+          type="button"
+          className={'mobile-nav-link mobile-more-button ' + (moreOpen ? 'active' : '')}
+          aria-label="Open more destinations"
+          aria-expanded={moreOpen}
+          onClick={() => setMoreOpen(true)}
+        >
+          <MoreHorizontal size={20} />
+          <span>More</span>
+        </button>
+      </nav>
+
+      {moreOpen && (
+        <Modal title="More" onClose={() => setMoreOpen(false)}>
+          <nav className="mobile-more-nav" aria-label="More destinations">
+            {moreNav.map(({ href, label, Icon }) => (
+              <Link
+                key={href}
+                href={href}
+                className={'nav-link ' + (location === href ? 'active' : '')}
+                onClick={() => setMoreOpen(false)}
+              >
+                <Icon size={19} />
+                {label}
+              </Link>
+            ))}
+          </nav>
+          <div className="mobile-more-account">
+            <div>
+              <span className="eyebrow">SIGNED IN AS</span>
+              <b>{displayName}</b>
+            </div>
+            <button type="button" className="btn btn-soft" onClick={() => void signOut()}>
+              <LogOut size={16} /> Log out
+            </button>
+          </div>
+        </Modal>
+      )}
     </div>
   );
 }
+
 export function Page({
   title,
   eyebrow,
@@ -146,44 +146,13 @@ export function Page({
   children: ReactNode;
 }) {
   return (
-    <div
-      className="page-content fade-in"
-      style={{ padding: '42px 48px 64px', maxWidth: 1500, margin: 'auto' }}
-    >
-      <header
-        style={{
-          display: 'flex',
-          alignItems: 'flex-start',
-          justifyContent: 'space-between',
-          marginBottom: 32,
-          gap: 16,
-        }}
-      >
-        <div>
-          {eyebrow && (
-            <div
-              style={{
-                fontSize: 12,
-                fontWeight: 700,
-                textTransform: 'uppercase',
-                letterSpacing: '.09em',
-                color: '#888782',
-                marginBottom: 8,
-              }}
-            >
-              {eyebrow}
-            </div>
-          )}
-          <h1
-            className="serif"
-            style={{ fontSize: 32, letterSpacing: '-.8px', margin: 0, fontWeight: 600 }}
-          >
-            {title}
-          </h1>
+    <div className="page-content fade-in">
+      <header className="page-header">
+        <div className="page-heading">
+          {eyebrow && <div className="page-eyebrow">{eyebrow}</div>}
+          <h1 className="serif">{title}</h1>
         </div>
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-          {actions}
-        </div>
+        {actions && <div className="page-actions">{actions}</div>}
       </header>
       {children}
     </div>

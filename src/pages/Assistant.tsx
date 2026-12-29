@@ -1,5 +1,5 @@
 import { requestAI } from '../services/ai';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Page } from '../layouts/AppLayout';
 import { useTracklyStore } from '../stores/useTracklyStore';
 type Message = { role: 'user' | 'assistant'; content: string };
@@ -39,7 +39,12 @@ export function Assistant() {
     [input, setInput] = useState(''),
     [loading, setLoading] = useState(false),
     [changes, setChanges] = useState<Change[]>([]);
+  const scrollRef = useRef<HTMLDivElement>(null);
   useEffect(() => localStorage.setItem(key, JSON.stringify(messages)), [messages]);
+  useEffect(() => {
+    const panel = scrollRef.current;
+    if (panel) panel.scrollTop = panel.scrollHeight;
+  }, [messages, loading]);
   const context = useMemo(
     () => ({
       tasks: store.tasks.map((t) => ({ id: t.id, title: t.title, status: t.status, due: t.due })),
@@ -105,13 +110,17 @@ export function Assistant() {
           <b>Trackly AI</b>
           <span className="muted">Your conversation is saved on this device.</span>
         </header>
-        <div className="ai-scroll">
+        <div className="ai-scroll" ref={scrollRef} aria-live="polite" aria-busy={loading}>
           {messages.map((m, i) => (
             <div key={i} className={'ai-message ' + m.role}>
               {m.content}
             </div>
           ))}
-          {loading && <div className="muted">Thinking through it…</div>}
+          {loading && (
+            <div className="muted" role="status">
+              Thinking through it…
+            </div>
+          )}
         </div>
         {changes.length > 0 && (
           <div className="ai-changes">
@@ -121,7 +130,7 @@ export function Assistant() {
                 {c.type.split('_').join(' ')} {c.title || c.id}
               </span>
             ))}
-            <button className="btn btn-primary" onClick={apply}>
+            <button type="button" className="btn btn-primary" onClick={apply}>
               Apply changes
             </button>
           </div>
@@ -129,11 +138,14 @@ export function Assistant() {
         <form onSubmit={send}>
           <input
             className="input"
+            aria-label="Message Trackly AI"
             value={input}
             onChange={(e) => setInput(e.target.value)}
             placeholder="e.g. Complete my reading task and plan study time tomorrow"
           />
-          <button className="btn btn-primary">Send</button>
+          <button className="btn btn-primary" type="submit" disabled={loading || !input.trim()}>
+            Send
+          </button>
         </form>
       </div>
     </Page>

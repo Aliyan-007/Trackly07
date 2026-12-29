@@ -11,7 +11,13 @@ export function CloudSync() {
     preferences = useTracklyStore((s) => s.preferences),
     hydrate = useTracklyStore((s) => s.hydrate);
   const [ready, setReady] = useState(false);
+  const [resumeNonce, setResumeNonce] = useState(0);
   const remote = useRef(false);
+  useEffect(() => {
+    const recover = () => setResumeNonce((value) => value + 1);
+    window.addEventListener('trackly:resume', recover);
+    return () => window.removeEventListener('trackly:resume', recover);
+  }, []);
   useEffect(() => {
     if (!configured || !user || !supabase) {
       setReady(false);
@@ -82,7 +88,7 @@ export function CloudSync() {
       live = false;
       client.removeChannel(channel);
     };
-  }, [configured, user?.id, hydrate]);
+  }, [configured, user?.id, hydrate, resumeNonce]);
   useEffect(() => {
     if (!ready || !user || !supabase || remote.current) return;
     const client = supabase;

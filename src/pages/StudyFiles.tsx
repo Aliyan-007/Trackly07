@@ -1,154 +1,317 @@
-import { useState } from 'react';
-import JSZip from 'jszip';
-import { getDocument, GlobalWorkerOptions } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Page } from '../layouts/AppLayout';
 import { useAuth } from '../contexts/AuthContext';
 import { supabase } from '../services/supabase';
 import { requestAI } from '../services/ai';
+import { copyText } from '../services/clipboard';
+import {
+  getStudyFileKind,
+  getStudyFileMime,
+  MAX_STUDY_FILE_BYTES,
+  type StudyFileKind,
+} from '../services/studyFileType';
+import {
+  downloadStudyMaterial,
+  listStudyMaterials,
+  openStudyMaterial,
+  shareStudyMaterial,
+  type StudyMaterial,
+} from '../services/materials';
 import { Upload, FileText, Copy, LoaderCircle } from '../components/shared/Icons';
-import { localDate } from '../utils/date';
-GlobalWorkerOptions.workerSrc = new URL(
-  'pdfjs-dist/legacy/build/pdf.worker.mjs',
-  import.meta.url,
-).toString();
-const maxBytes = 10 * 1024 * 1024;
-async function extractPdf(file: File) {
-  const bytes = await file.arrayBuffer();
-  const pdf = await getDocument({ data: bytes }).promise;
-  let text = '';
-  for (let page = 1; page <= pdf.numPages; page++) {
-    const content = await pdf.getPage(page).then((p) => p.getTextContent());
-    text += content.items.map((x: any) => x.str || '').join(' ') + '\n';
-  }
-  return text;
+
+const ACCEPT =
+  '.pdf,.pptx,application/pdf,application/vnd.openxmlformats-officedocument.presentationml.presentation';
+
+type Tone = 'info' | 'error' | 'success';
+type MaterialAction = 'open' | 'download' | 'share';
+
+function formatBytes(bytes: number): string {
+  if (!bytes) return 'Size unavailable';
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
-async function extractPptx(file: File) {
-  const zip = await JSZip.loadAsync(file);
-  const slides = Object.keys(zip.files)
-    .filter((x) => /^ppt\/slides\/slide\d+\.xml$/.test(x))
-    .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
-  let text = '';
-  for (const slide of slides) {
-    const xml = await zip.files[slide].async('text');
-    text +=
-      xml
-        .replace(/<a:t>/g, ' ')
-        .replace(/<\/a:t>/g, ' ')
-        .replace(/<[^>]*>/g, ' ') + '\n';
-  }
-  return text.replace(/\s+/g, ' ');
+
+function formatDate(value: string): string {
+  if (!value) return 'Upload date unavailable';
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? 'Upload date unavailable' : date.toLocaleDateString();
 }
+
 export function StudyFiles() {
   const { user } = useAuth();
-  const uploadKey = `trackly-study-uploads-${user?.id || 'guest'}-${localDate()}`;
-  const [count, setCount] = useState(() => Number(localStorage.getItem(uploadKey) || '0'));
-  const [file, setFile] = useState<File | null>(null),
-    [status, setStatus] = useState(''),
-    [notes, setNotes] = useState(''),
-    [busy, setBusy] = useState(false);
-  const pick = async (selected: File | null) => {
-    setNotes('');
-    if (!selected) return;
-    const valid = [
-      'application/pdf',
-      'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-    ];
-    if (!valid.includes(selected.type) && !selected.name.toLowerCase().endsWith('.pptx')) {
-      setStatus('Upload a PDF or .pptx PowerPoint file.');
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [file, setFile] = useState<File | null>(null);
+  const [fileKind, setFileKind] = useState<StudyFileKind | null>(null);
+  const [status, setStatus] = useState('');
+  const [tone, setTone] = useState<Tone>('info');
+  const [notes, setNotes] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [materials, setMaterials] = useState<StudyMaterial[]>([]);
+  const [materialsLoading, setMaterialsLoading] = useState(false);
+  const [materialsError, setMaterialsError] = useState('');
+  const [materialBusy, setMaterialBusy] = useState<string | null>(null);
+
+  const message = useCallback((text: string, nextTone: Tone = 'info') => {
+    setStatus(text);
+    setTone(nextTone);
+  }, []);
+
+  const refreshMaterials = useCallback(async () => {
+    if (!user || !supabase) {
+      setMaterials([]);
+      setMaterialsError('');
       return;
     }
-    if (selected.size > maxBytes) {
-      setStatus('Files must be 10 MB or smaller.');
+    setMaterialsLoading(true);
+    setMaterialsError('');
+    try {
+      setMaterials(await listStudyMaterials(user.id));
+    } catch (error) {
+      setMaterialsError(error instanceof Error ? error.message : 'Materials could not be loaded.');
+    } finally {
+      setMaterialsLoading(false);
+    }
+  }, [user]);
+
+  useEffect(() => {
+    void refreshMaterials();
+  }, [refreshMaterials]);
+
+  const pick = (selected: File | null) => {
+    setNotes('');
+    setFile(null);
+    setFileKind(null);
+    if (!selected) {
+      message('');
+      return;
+    }
+    if (!selected.size) {
+      message('The selected file is empty. Choose another PDF or PowerPoint.', 'error');
+      return;
+    }
+    if (selected.size > MAX_STUDY_FILE_BYTES) {
+      message('Files must be 10 MB or smaller.', 'error');
+      return;
+    }
+    const kind = getStudyFileKind(selected);
+    if (!kind) {
+      message('Upload a PDF or .pptx PowerPoint file with a matching type.', 'error');
       return;
     }
     setFile(selected);
-    setStatus('Ready to create notes.');
+    setFileKind(kind);
+    message(
+      'Ready to create notes. The file stays private until you choose Generate notes.',
+      'success',
+    );
   };
+
   const generate = async () => {
-    if (!file || !user || !supabase) return;
-    if (count >= 4) {
-      setStatus('Daily upload limit reached. You can upload up to 4 files per day.');
+    if (!file || !fileKind || busy) return;
+    if (!user || !supabase) {
+      message('Sign in to upload private study materials.', 'error');
       return;
     }
     setBusy(true);
-    setStatus('Reading your material…');
+    setNotes('');
+    let uploaded = false;
     try {
-      const text =
-        file.type === 'application/pdf' ? await extractPdf(file) : await extractPptx(file);
-      if (text.trim().length < 40)
+      message('Reading your material…');
+      const { readStudyFileText } = await import('../services/studyFileParser');
+      const text = await readStudyFileText(file, fileKind);
+      if (text.trim().length < 40) {
         throw new Error(
           'No readable text was found. Try a text-based PDF or a standard .pptx file.',
         );
-      setStatus('Saving your source securely…');
-      const path = `${user.id}/${crypto.randomUUID()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
-      const upload = await supabase.storage
-        .from('study-materials')
-        .upload(path, file, { contentType: file.type, upsert: false });
-      if (upload.error) throw new Error(upload.error.message);
-      const nextCount = count + 1;
-      localStorage.setItem(uploadKey, String(nextCount));
-      setCount(nextCount);
-      setStatus('AI is creating structured study notes…');
+      }
+
+      // This RPC is authoritative. A device-local counter must never grant or
+      // deny access to the private bucket or bypass the server-side quota.
+      message('Checking daily upload quota…');
+      const { data: allowed, error: quotaError } = await supabase.rpc('consume_study_upload_quota');
+      if (quotaError) {
+        throw new Error('Unable to verify your daily upload quota. Please try again later.');
+      }
+      if (allowed !== true) {
+        throw new Error('Daily upload limit reached. You can upload up to 4 files per day.');
+      }
+
+      const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+      const path = `${user.id}/${crypto.randomUUID()}-${safeName}`;
+      message('Saving your source securely…');
+      const upload = await supabase.storage.from('study-materials').upload(path, file, {
+        contentType: getStudyFileMime(fileKind),
+        upsert: false,
+      });
+      if (upload.error) throw new Error(upload.error.message || 'The private upload failed.');
+      uploaded = true;
+      await refreshMaterials();
+
+      message('Material saved. AI is creating structured study notes…');
       const result = await requestAI({
         messages: [
           {
             role: 'user',
-            content: `Turn this study material into clear student notes. Include a title, concise sections, key concepts, definitions, and a short revision checklist. Do not invent facts. Material:\n${text.slice(0, 24000)}`,
+            content: `Turn this study material into clear student notes. Include a title, concise sections, key concepts, definitions, and a short revision checklist. Do not invent facts. Material:\n${text.slice(0, 20000)}`,
           },
         ],
         context: { feature: 'study-file-notes', filename: file.name },
       });
       setNotes(result.message);
-      setStatus('Notes are ready.');
+      message('Notes are ready. Check them against the original material.', 'success');
     } catch (error) {
-      setStatus(error instanceof Error ? error.message : 'Could not generate notes.');
+      const detail = error instanceof Error ? error.message : 'Could not generate notes.';
+      message(
+        uploaded ? `Material was uploaded, but notes could not be generated: ${detail}` : detail,
+        'error',
+      );
+      if (uploaded) await refreshMaterials();
     } finally {
       setBusy(false);
+      if (inputRef.current) inputRef.current.value = '';
     }
   };
+
+  const runMaterialAction = async (material: StudyMaterial, action: MaterialAction) => {
+    if (materialBusy) return;
+    setMaterialBusy(`${action}:${material.path}`);
+    message('');
+    try {
+      if (action === 'open') {
+        await openStudyMaterial(material);
+        message(
+          'Opened in the system browser. Use Download or Share if your viewer needs it.',
+          'success',
+        );
+      } else if (action === 'download') {
+        message(await downloadStudyMaterial(material), 'success');
+      } else {
+        message(await shareStudyMaterial(material), 'success');
+      }
+    } catch (error) {
+      const detail =
+        error instanceof Error ? error.message : 'The file action could not be completed.';
+      message(detail, 'error');
+    } finally {
+      setMaterialBusy(null);
+    }
+  };
+
+  const copyNotes = async () => {
+    try {
+      await copyText(notes);
+      message('Notes copied.', 'success');
+    } catch (error) {
+      message(error instanceof Error ? error.message : 'Notes could not be copied.', 'error');
+    }
+  };
+
   return (
     <Page title="Study Files" eyebrow="Upload • Understand • Revise">
       <section className="card file-notes">
-        <label className="drop-zone">
-          <Upload size={26} />
-          <b>Upload a PDF or PowerPoint</b>
-          <span>
-            PDF and .pptx · up to 10 MB · {Math.max(0, 4 - count)} of 4 uploads remaining today
-          </span>
+        <label className="drop-zone" htmlFor="study-file-input">
+          <Upload size={26} aria-hidden="true" />
+          <b>Choose a PDF or PowerPoint</b>
+          <span>PDF and .pptx · up to 10 MB · secure limit of 4 uploads per day</span>
+          <span className="btn btn-soft">Choose file</span>
           <input
+            ref={inputRef}
+            id="study-file-input"
+            className="file-picker-input"
             type="file"
-            accept="application/pdf,.pptx"
-            onChange={(e) => pick(e.target.files?.[0] || null)}
+            accept={ACCEPT}
+            onChange={(event) => {
+              pick(event.target.files?.[0] || null);
+              event.target.value = '';
+            }}
           />
         </label>
         {file && (
           <div className="file-selected">
-            <FileText size={18} />
+            <FileText size={18} aria-hidden="true" />
             <span>
               <b>{file.name}</b>
-              <small>{Math.ceil(file.size / 1024)} KB</small>
+              <small>
+                {formatBytes(file.size)} · {fileKind === 'pdf' ? 'PDF' : 'PowerPoint'}
+              </small>
             </span>
-            <button className="btn btn-primary" disabled={busy || count >= 4} onClick={generate}>
-              {busy ? <LoaderCircle size={16} /> : <FileText size={16} />} Generate notes
+            <button
+              type="button"
+              className="btn btn-primary"
+              disabled={busy || !fileKind}
+              onClick={() => void generate()}
+            >
+              {busy ? <LoaderCircle size={16} className="spin" /> : <FileText size={16} />}
+              {busy ? 'Working…' : 'Generate notes'}
             </button>
           </div>
         )}
-        {status && <p className="muted">{status}</p>}
+        {status && (
+          <p className="form-status" data-tone={tone} role={tone === 'error' ? 'alert' : 'status'}>
+            {status}
+          </p>
+        )}
       </section>
+
       {notes && (
         <section className="card generated-notes">
           <div>
             <span className="eyebrow">AI-GENERATED NOTES</span>
-            <button className="btn btn-soft" onClick={() => navigator.clipboard.writeText(notes)}>
+            <button type="button" className="btn btn-soft" onClick={() => void copyNotes()}>
               <Copy size={15} /> Copy notes
             </button>
           </div>
           <article>{notes}</article>
         </section>
       )}
-      <p className="muted" style={{ fontSize: 12 }}>
+
+      <section className="material-list" aria-labelledby="uploaded-materials-title">
+        <div>
+          <h2 id="uploaded-materials-title">Uploaded materials</h2>
+          <p className="muted tiny">Private to your account. Links expire after five minutes.</p>
+        </div>
+        {materialsLoading && <p className="material-empty">Loading your materials…</p>}
+        {materialsError && (
+          <p className="material-empty form-status" data-tone="error" role="alert">
+            {materialsError}
+          </p>
+        )}
+        {!materialsLoading && !materialsError && !materials.length && (
+          <div className="card material-empty">No uploaded materials yet.</div>
+        )}
+        {materials.map((material) => (
+          <article className="card material-item" key={material.path}>
+            <div>
+              <b>{material.name}</b>
+              <small>
+                {formatBytes(material.size)} · {formatDate(material.createdAt)} ·{' '}
+                {material.kind === 'pdf' ? 'PDF' : material.kind === 'pptx' ? 'PowerPoint' : 'File'}
+              </small>
+            </div>
+            <div className="material-actions">
+              {(['open', 'download', 'share'] as MaterialAction[]).map((action) => (
+                <button
+                  type="button"
+                  className="btn btn-soft"
+                  key={action}
+                  disabled={materialBusy !== null}
+                  onClick={() => void runMaterialAction(material, action)}
+                >
+                  {materialBusy === `${action}:${material.path}` ? (
+                    <LoaderCircle size={14} className="spin" />
+                  ) : null}
+                  {action === 'open' ? 'Open' : action === 'download' ? 'Download' : 'Share'}
+                </button>
+              ))}
+            </div>
+          </article>
+        ))}
+      </section>
+
+      <p className="muted tiny">
         AI notes are a study aid. Check generated content against the original material before
-        relying on it.
+        relying on it. Android downloads use the system share sheet; no broad storage permission is
+        requested.
       </p>
     </Page>
   );

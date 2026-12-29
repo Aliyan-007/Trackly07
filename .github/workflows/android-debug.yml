@@ -1,0 +1,100 @@
+name: Trackly Android debug APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - arena/74ed698d-trackly07
+
+jobs:
+  assemble-debug:
+    runs-on: windows-latest
+    env:
+      VITE_SUPABASE_URL: https://ckjjasccnqvtmwiputfp.supabase.co
+      VITE_SUPABASE_ANON_KEY: sb_publishable_FpdfOdhHLz9EVBKyXEHqIA_yURweMVM
+      VITE_NETLIFY_SITE_URL: https://trackly07.netlify.app
+    steps:
+      - name: Check out current branch
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK 36
+        uses: android-actions/setup-android@v4
+        with:
+          accept-android-sdk-licenses: true
+          log-accepted-android-sdk-licenses: false
+          packages: 'platform-tools build-tools;36.0.0 platforms;android-36'
+
+      - name: Write public runtime configuration
+        shell: pwsh
+        run: |
+          $lines = @(
+            "VITE_SUPABASE_URL=$env:VITE_SUPABASE_URL",
+            "VITE_SUPABASE_ANON_KEY=$env:VITE_SUPABASE_ANON_KEY",
+            "VITE_NETLIFY_SITE_URL=$env:VITE_NETLIFY_SITE_URL"
+          )
+          $lines | Set-Content -Path .env.local -Encoding ascii
+
+      - name: Install locked web dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Build latest web assets
+        run: npm run build
+
+      - name: Synchronize Capacitor Android project
+        run: npx cap sync android
+
+      - name: Configure Android SDK path
+        shell: pwsh
+        run: |
+          $sdkRoot = if ($env:ANDROID_SDK_ROOT) { $env:ANDROID_SDK_ROOT } else { $env:ANDROID_HOME }
+          if (-not $sdkRoot) { throw 'ANDROID_SDK_ROOT is not set' }
+          $sdkPath = $sdkRoot.Replace('\', '/')
+          Set-Content -Path android/local.properties -Value "sdk.dir=$sdkPath" -Encoding ascii
+
+      - name: Assemble debug APK
+        working-directory: android
+        shell: cmd
+        run: |
+          @echo off
+          set "PATH=%CD%;%PATH%"
+          gradlew.bat :app:assembleDebug --no-daemon
+
+      - name: Copy APK to deliverable path
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist/apk | Out-Null
+          Copy-Item -Path android/app/build/outputs/apk/debug/app-debug.apk -Destination dist/apk/Trackly-debug.apk -Force
+
+      - name: Verify APK package and debug signature
+        shell: pwsh
+        run: |
+          $apk = Join-Path (Get-Location) 'dist/apk/Trackly-debug.apk'
+          if (-not (Test-Path $apk)) { throw 'APK was not produced' }
+          $buildTools = Get-ChildItem -Path (Join-Path $env:ANDROID_SDK_ROOT 'build-tools') -Directory |
+            Sort-Object Name -Descending | Select-Object -First 1
+          if (-not $buildTools) { throw 'Android build-tools were not installed' }
+          & (Join-Path $buildTools.FullName 'apksigner.bat') verify --verbose --print-certs $apk
+          if ($LASTEXITCODE -ne 0) { throw 'APK signature verification failed' }
+          & (Join-Path $buildTools.FullName 'aapt.exe') dump badging $apk
+          if ($LASTEXITCODE -ne 0) { throw 'APK package inspection failed' }
+          Get-FileHash -Path $apk -Algorithm SHA256
+
+      - name: Upload debug APK artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: trackly-debug-apk
+          path: dist/apk/Trackly-debug.apk
+          if-no-files-found: error
+          retention-days: 7

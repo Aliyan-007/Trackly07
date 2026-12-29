@@ -1,0 +1,43 @@
+import type { CapacitorConfig } from '@capacitor/cli';
+
+/**
+ * Trackly is packaged as a local web build. The Android shell never proxies or
+ * embeds a backend secret; Supabase and Netlify remain the only data services.
+ */
+const config: CapacitorConfig = {
+  appId: 'app.trackly.android',
+  appName: 'Trackly',
+  webDir: 'dist',
+  server: {
+    // An HTTPS local scheme keeps secure WebView APIs and PDF workers available.
+    androidScheme: 'https',
+    cleartext: false,
+  },
+  plugins: {
+    SplashScreen: {
+      launchShowDuration: 1200,
+      launchAutoHide: true,
+      launchFadeOutDuration: 200,
+      backgroundColor: '#fbfbfa',
+      androidSplashResourceName: 'splash',
+      androidScaleType: 'CENTER_CROP',
+      showSpinner: false,
+    },
+    StatusBar: {
+      style: 'DARK',
+      backgroundColor: '#fbfbfa',
+      overlaysWebView: false,
+    },
+    Keyboard: {
+      resize: 'native',
+      resizeOnFullScreen: true,
+    },
+    App: {
+      // Trackly handles back navigation explicitly so dialogs and routes behave
+      // consistently instead of unexpectedly leaving the app.
+      disableBackButtonHandler: false,
+    },
+  },
+};
+
+export default config;

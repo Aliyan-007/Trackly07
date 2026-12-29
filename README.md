@@ -14,7 +14,7 @@ A calm academic productivity workspace for planning classes, finishing coursewor
 
 ## Stack
 
-React 19, TypeScript, Vite, Wouter, Zustand, Recharts, Lucide React, and CSS design tokens. The project is configured for Supabase environment variables (`.env.example`) and can be extended with Supabase Auth without changing the domain stores.
+React 19, TypeScript, Vite, Wouter, Zustand, Recharts, Lucide React, and CSS design tokens, with Capacitor 8 for the installable Android shell. The independent web build and the native shell use the same Supabase/Netlify backend boundaries; public frontend values are documented in `.env.example`.
 
 ## Start locally
 
@@ -34,19 +34,24 @@ npm run preview
 
 Deploy on Netlify using the included `netlify.toml`. Build command is `npm run build`, publish directory is `dist`. The SPA redirect rule ensures direct navigation to application routes works after deployment.
 
+## Android / Capacitor
+
+The root app also has a Capacitor Android project and mobile layout refinements. See [ANDROID.md](ANDROID.md) for public configuration, Supabase redirect prerequisites, build/signing commands, security boundaries, and the explicit device/APK verification limitations.
+
 ## Data and privacy
 
-The demo stores workspace information in `localStorage` under `trackly-workspace`. Use **Settings → Export backup** to download a JSON snapshot. Browser storage is ideal for this local-first prototype; a production multi-device release should add user-scoped Supabase tables, Row Level Security, and migration/sync services.
+The demo stores workspace information in `localStorage` under `trackly-workspace`. Use **Settings → Export backup** to download a JSON snapshot. When Supabase is configured and a user is authenticated, the workspace is also mirrored to the user-scoped table in `supabase/schema.sql` with Row Level Security and Realtime synchronization. The study-material schema keeps private Storage, owner-scoped policies, and server-side quota/rate-limit RPCs; no migration is applied automatically by the app or Android build.
 
 ## Connect Supabase authentication and real-time sync
 
 1. Create a Supabase project.
-2. In **Authentication → Providers**, enable Google, supply Google OAuth credentials, and add your local and Netlify URLs under **Redirect URLs** (for example, `http://localhost:5173/app` and `https://your-site.netlify.app/app`).
+2. In **Authentication → Providers**, enable Google, supply Google OAuth credentials, and add your local and Netlify URLs under **Redirect URLs** (for example, `http://localhost:5173/app` and `https://your-site.netlify.app/app`). For Android, also add the exact custom-scheme callbacks listed in [ANDROID.md](ANDROID.md).
 3. Run [`supabase/schema.sql`](supabase/schema.sql) in the Supabase SQL Editor. It creates a user-scoped workspace table, Row Level Security policy, and Realtime publication.
 4. Add these locally in `.env.local`, and in Netlify under **Site configuration → Environment variables**:
    ```env
    VITE_SUPABASE_URL=https://YOUR_PROJECT.supabase.co
    VITE_SUPABASE_ANON_KEY=YOUR_SUPABASE_ANON_KEY
+   VITE_NETLIFY_SITE_URL=https://your-site.netlify.app # required for the Android shell
    ```
 5. Restart the development server or trigger a new Netlify deployment.
 
@@ -54,7 +59,7 @@ Once authenticated, Trackly mirrors the local-first workspace to Supabase and su
 
 ## Connect the AI companion
 
-The AI companion sends requests only to `/.netlify/functions/assistant`; your provider key never reaches the browser. Configure these **server-only** Netlify environment variables:
+The AI companion sends requests to the same-origin `/.netlify/functions/assistant` endpoint on the web and to the configured public Netlify URL in Android. It attaches the user's Supabase access token; your provider key never reaches the browser or APK. Configure these **server-only** Netlify environment variables:
 
 ```env
 AI_API_URL=https://your-provider.example/v1/chat/completions
@@ -70,11 +75,28 @@ Trackly now uses **Gothic A1** for key heading treatments. Theme preference appl
 
 ## Resend email delivery
 
-Trackly includes an optional Netlify Function at `netlify/functions/welcome.mjs`. It sends a branded welcome email after a successful sign-up when these **server-only** Netlify variables are set:
+The optional Netlify Function at `netlify/functions/welcome.mjs` sends a welcome email only for an authenticated Supabase JWT caller. The browser obtains the current session token and sends an empty JSON body; recipient and display-name values are resolved from the verified Auth user, not from request-body fields.
+
+Persistent delivery requires the separate, reviewed migration:
+
+```text
+supabase/migrations/20261228_welcome_email_delivery_outbox.sql
+```
+
+Apply that migration manually in Supabase after reviewing it. It was not executed by this repository change. Configure these **server-only** Netlify variables:
 
 ```env
+SUPABASE_URL=https://YOUR_PROJECT.supabase.co
+SUPABASE_ANON_KEY=YOUR_SUPABASE_ANON_KEY
+SUPABASE_SERVICE_ROLE_KEY=YOUR_SERVER_ONLY_SERVICE_ROLE_KEY
 RESEND_API_KEY=re_...
 RESEND_FROM=Trackly <hello@your-verified-domain.com>
 ```
 
-For the Supabase **email confirmation** message itself to be sent through Resend, configure Resend SMTP in **Supabase Dashboard → Authentication → SMTP Settings**. Use your Resend SMTP credentials and a verified sending domain. This is required because Supabase owns the confirmation-email workflow; browser code must never contain SMTP or Resend secret keys.
+`SUPABASE_SERVICE_ROLE_KEY` is required by the outbox RPCs and must never be placed in a `VITE_*` variable or browser code. The anon key is public by design; the service-role key is privileged.
+
+**Webhook email sending is disabled.** The function rejects webhook requests explicitly. Do not point a Supabase Auth **Send Email** hook at this endpoint: that hook replaces Supabase's authentication emails and is not a trusted welcome-event stream. A future webhook implementation must verify Standard Webhooks signatures over the raw body, use the stable `webhook-id`, and resolve the user from trusted Auth data before enabling persistent delivery.
+
+Resend supports `Idempotency-Key` for `POST /emails`; the function uses a persistent key and the same payload on retries. Resend retains idempotency keys for 24 hours, so this is retry-safe within that window, not an exactly-once delivery guarantee. There is no background retry worker; a later request is needed to claim a pending or expired delivery. If email confirmation is required and sign-up returns no session, the browser does not call the JWT endpoint; a future trusted webhook or post-confirmation flow is required for that configuration.
+
+For the Supabase **email confirmation** message itself to be sent through Resend, configure Resend SMTP in **Supabase Dashboard → Authentication → SMTP Settings**. Use your Resend SMTP credentials and a verified sending domain. This is separate from the optional welcome-email function; browser code must never contain SMTP, Resend, or service-role secret keys.

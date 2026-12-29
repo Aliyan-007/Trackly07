@@ -5,6 +5,7 @@ import { useTracklyStore } from '../stores/useTracklyStore';
 import { useAuth } from '../contexts/AuthContext';
 import { Modal } from '../components/ui/Modal';
 import { Download, LogOut } from '../components/shared/Icons';
+import { downloadBlob } from '../services/download';
 
 export function Settings() {
   const { preferences, setPreferences, tasks, habits, schedule, reset } = useTracklyStore();
@@ -18,27 +19,21 @@ export function Settings() {
   );
 
   const [notice, setNotice] = useState('');
+  const [exporting, setExporting] = useState(false);
 
-  const exportData = () => {
-    const data = {
-      tasks,
-      habits,
-      schedule,
-      preferences,
-    };
-
-    const blob = new Blob([JSON.stringify(data, null, 2)], {
-      type: 'application/json',
-    });
-
-    const url = URL.createObjectURL(blob);
-
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'trackly-backup.json';
-    a.click();
-
-    URL.revokeObjectURL(url);
+  const exportData = async () => {
+    if (exporting) return;
+    setExporting(true);
+    setNotice('');
+    try {
+      const data = { tasks, habits, schedule, preferences };
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      setNotice(await downloadBlob(blob, 'trackly-backup.json', 'application/json'));
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'Backup could not be exported.');
+    } finally {
+      setExporting(false);
+    }
   };
 
   const save = async (e: React.FormEvent) => {
@@ -56,13 +51,7 @@ export function Settings() {
 
   return (
     <Page title="Settings" eyebrow="Make Trackly yours">
-      <div
-        style={{
-          maxWidth: 680,
-          display: 'grid',
-          gap: 16,
-        }}
-      >
+      <div className="settings-stack">
         {/* Profile */}
         <section className="card" style={{ padding: 21 }}>
           <h2 style={{ fontSize: 15, marginTop: 0 }}>Profile</h2>
@@ -76,7 +65,7 @@ export function Settings() {
           </button>
 
           {notice && (
-            <p className="muted" style={{ fontSize: 12 }}>
+            <p className="muted form-status" role="status" style={{ fontSize: 12 }}>
               {notice}
             </p>
           )}
@@ -90,12 +79,7 @@ export function Settings() {
             Choose the feel that helps you focus.
           </p>
 
-          <div
-            style={{
-              display: 'flex',
-              gap: 10,
-            }}
-          >
+          <div className="theme-options">
             {themes.map((theme) => (
               <button
                 key={theme.id}
@@ -155,16 +139,11 @@ export function Settings() {
             Your workspace is saved securely in this browser and syncs when signed in.
           </p>
 
-          <div
-            style={{
-              display: 'flex',
-              gap: 9,
-              flexWrap: 'wrap',
-            }}
-          >
+          <div className="data-actions">
             {/* Export Backup */}
-            <button className="btn btn-soft" onClick={exportData}>
-              <Download size={15} style={{ verticalAlign: 'middle' }} /> Export backup
+            <button className="btn btn-soft" disabled={exporting} onClick={() => void exportData()}>
+              <Download size={15} style={{ verticalAlign: 'middle' }} />
+              {exporting ? 'Preparing backup…' : 'Export backup'}
             </button>
 
             {/* Restore Sample Data */}

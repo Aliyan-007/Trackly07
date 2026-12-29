@@ -29,6 +29,7 @@ const features = [
 export function Landing() {
   return (
     <div
+      className="landing-page"
       style={{
         background: 'var(--t-bg)',
         color: 'var(--t-ink)',
@@ -37,6 +38,7 @@ export function Landing() {
     >
       {/* Header */}
       <header
+        className="landing-header"
         style={{
           maxWidth: 1160,
           margin: 'auto',
@@ -115,6 +117,7 @@ export function Landing() {
 
       {/* Hero */}
       <section
+        className="landing-hero"
         style={{
           maxWidth: 900,
           margin: '78px auto 88px',
@@ -162,6 +165,7 @@ export function Landing() {
         </p>
 
         <div
+          className="landing-hero-actions"
           style={{
             display: 'flex',
             justifyContent: 'center',
@@ -190,6 +194,7 @@ export function Landing() {
       {/* How It Works */}
       <section
         id="how"
+        className="landing-how"
         style={{
           maxWidth: 1030,
           margin: '0 auto 100px',
@@ -360,6 +365,7 @@ export function Landing() {
       {/* Features */}
       <section
         id="features"
+        className="landing-features"
         style={{
           maxWidth: 1030,
           margin: 'auto',
@@ -457,6 +463,7 @@ export function Landing() {
       {/* FAQ / CTA */}
       <section
         id="faq"
+        className="landing-faq"
         style={{
           borderTop: '1px solid var(--t-border)',
           padding: '64px 24px',
@@ -483,6 +490,7 @@ export function Landing() {
 
       {/* Footer */}
       <footer
+        className="landing-footer"
         style={{
           maxWidth: 1160,
           margin: 'auto',

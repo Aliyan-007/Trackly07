@@ -2,6 +2,7 @@ import logo from '../assets/trackly-logo.png';
 import { useState } from 'react';
 import { Link, useLocation } from 'wouter';
 import { useAuth } from '../contexts/AuthContext';
+import { requestWelcome } from '../services/welcome';
 const withTimeout = <T,>(promise: Promise<T>, ms = 15000) =>
   Promise.race([
     promise,
@@ -38,22 +39,29 @@ export function AuthPage({ mode }: { mode: 'sign-in' | 'sign-up' }) {
     }
     setBusy(true);
     try {
-      const error = await withTimeout(
-        isSignUp ? auth.signUp(email, password, fullName, role) : auth.signIn(email, password),
-      );
+      if (isSignUp) {
+        const result = await withTimeout(auth.signUp(email, password, fullName, role));
+        if (result.error) {
+          setMessage(result.error);
+          return;
+        }
+        if (result.confirmationRequired) {
+          setMessage('Check your email to confirm your account, then sign in.');
+          setPassword('');
+          setConfirm('');
+          return;
+        }
+        // Delivery remains best-effort and authenticated by the server function.
+        void requestWelcome().catch(() => undefined);
+        nav('/app');
+        return;
+      }
+
+      const error = await withTimeout(auth.signIn(email, password));
       if (error) {
         setMessage(error);
         return;
       }
-      if (!isSignUp) {
-        nav('/app');
-        return;
-      }
-      fetch('/.netlify/functions/welcome', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, name: fullName }),
-      }).catch(() => undefined);
       nav('/app');
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Unable to sign in. Please try again.');
@@ -188,7 +196,11 @@ export function AuthPage({ mode }: { mode: 'sign-in' | 'sign-up' }) {
             {busy ? 'Just a moment…' : isSignUp ? 'Create my workspace' : 'Sign in to Trackly'}
           </button>
         </form>
-        {message && <p className="form-message">{message}</p>}
+        {message && (
+          <p className="form-message" role="status" aria-live="polite">
+            {message}
+          </p>
+        )}
         {!auth.configured && (
           <p className="muted tiny">
             Add Supabase environment variables to enable secure authentication.

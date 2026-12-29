@@ -4,6 +4,19 @@ dist
 .env
 *.tsbuildinfo
 
+# Capacitor generates the web bundle and Gradle outputs locally.
+android/.gradle/
+android/build/
+android/app/build/
+android/app/src/main/assets/public/
+android/local.properties
+android/.cxx/
+android/signing.properties
+*.jks
+*.keystore
+*.apk
+*.aab
+
 # Temporary or backup Netlify function files
 netlify/functions/*.bak
 netlify/functions/*.new

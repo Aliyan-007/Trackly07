@@ -1,4 +1,3 @@
-
 import { useMemo, useRef, useState } from 'react';
 import { Page } from '../layouts/AppLayout';
 import { useTracklyStore } from '../stores/useTracklyStore';
@@ -7,6 +6,7 @@ import { Plus, ChevronLeft, ChevronRight, Trash2 } from '../components/shared/Ic
 import { AISchedule } from '../components/timetable/AISchedule';
 import type { ScheduleItem } from '../types';
 import { localDate } from '../utils/date';
+import { useMediaQuery } from '../hooks/useMediaQuery';
 
 const names = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
@@ -43,13 +43,8 @@ const addDays = (date: Date, amount: number) => {
 
 const weekStart = (date: Date) => addDays(date, -date.getDay());
 
-const sameEvent = (
-  item: Pick<ScheduleItem, 'date' | 'day'>,
-  date: Date,
-) => {
-  return item.date
-    ? item.date === localDate(date)
-    : item.day === date.getDay();
+const sameEvent = (item: Pick<ScheduleItem, 'date' | 'day'>, date: Date) => {
+  return item.date ? item.date === localDate(date) : item.day === date.getDay();
 };
 
 const getEventDate = (item: ScheduleItem, referenceDate: Date) => {
@@ -57,21 +52,14 @@ const getEventDate = (item: ScheduleItem, referenceDate: Date) => {
     return item.date;
   }
 
-  return localDate(
-    addDays(weekStart(referenceDate), item.day),
-  );
+  return localDate(addDays(weekStart(referenceDate), item.day));
 };
 
 export function Timetable() {
-  const {
-    schedule,
-    tasks,
-    addSchedule,
-    updateSchedule,
-    deleteSchedule,
-  } = useTracklyStore();
+  const { schedule, tasks, addSchedule, updateSchedule, deleteSchedule } = useTracklyStore();
 
   const [view, setView] = useState<View>('week');
+  const compact = useMediaQuery('(max-width: 760px)');
   const [cursor, setCursor] = useState(new Date());
   const [add, setAdd] = useState(false);
   const [ai, setAi] = useState(false);
@@ -86,10 +74,7 @@ export function Timetable() {
 
   const today = localDate();
 
-  const week = useMemo(
-    () => names.map((_, index) => addDays(weekStart(cursor), index)),
-    [cursor],
-  );
+  const week = useMemo(() => names.map((_, index) => addDays(weekStart(cursor), index)), [cursor]);
 
   const range =
     view === 'month'
@@ -147,18 +132,11 @@ export function Timetable() {
       .sort((a, b) => mins(a.start) - mins(b.start));
 
   const calendarDays = useMemo(() => {
-    const first = new Date(
-      cursor.getFullYear(),
-      cursor.getMonth(),
-      1,
-    );
+    const first = new Date(cursor.getFullYear(), cursor.getMonth(), 1);
 
     const startOfCalendar = weekStart(first);
 
-    return Array.from(
-      { length: 42 },
-      (_, index) => addDays(startOfCalendar, index),
-    );
+    return Array.from({ length: 42 }, (_, index) => addDays(startOfCalendar, index));
   }, [cursor]);
 
   const handleDelete = () => {
@@ -182,33 +160,19 @@ export function Timetable() {
       eyebrow={range}
       actions={
         <div className="calendar-actions">
-          <button
-            className="btn btn-soft"
-            onClick={() => move(-1)}
-            aria-label="Previous"
-          >
+          <button className="btn btn-soft" onClick={() => move(-1)} aria-label="Previous">
             <ChevronLeft size={16} />
           </button>
 
-          <button
-            className="btn btn-soft"
-            onClick={() => setCursor(new Date())}
-          >
+          <button className="btn btn-soft" onClick={() => setCursor(new Date())}>
             Today
           </button>
 
-          <button
-            className="btn btn-soft"
-            onClick={() => move(1)}
-            aria-label="Next"
-          >
+          <button className="btn btn-soft" onClick={() => move(1)} aria-label="Next">
             <ChevronRight size={16} />
           </button>
 
-          <button
-            className="btn btn-soft"
-            onClick={() => setAi(true)}
-          >
+          <button className="btn btn-soft" onClick={() => setAi(true)}>
             Ask AI
           </button>
 
@@ -225,43 +189,44 @@ export function Timetable() {
       }
     >
       <div className="calendar-views" role="tablist">
-        {(['day', 'week', 'month', 'agenda'] as View[]).map(
-          (item) => (
-            <button
-              role="tab"
-              aria-selected={view === item}
-              className={view === item ? 'active' : ''}
-              key={item}
-              onClick={() => setView(item)}
-            >
-              {item === 'agenda'
-                ? 'Hours'
-                : item[0].toUpperCase() + item.slice(1)}
-            </button>
-          ),
-        )}
+        {(['day', 'week', 'month', 'agenda'] as View[]).map((item) => (
+          <button
+            role="tab"
+            aria-selected={view === item}
+            className={view === item ? 'active' : ''}
+            key={item}
+            onClick={() => setView(item)}
+          >
+            {item === 'agenda' ? 'Hours' : item[0].toUpperCase() + item.slice(1)}
+          </button>
+        ))}
       </div>
 
-      {view === 'week' && (
-        <WeekGrid
-          dates={week}
-          today={today}
-          schedule={schedule}
-          tasks={tasks}
-          onEdit={setSelected}
-          onMove={(id, changes) =>
-            updateSchedule(id, changes)
-          }
-        />
-      )}
+      {view === 'week' &&
+        (compact ? (
+          <MobileWeek
+            dates={week}
+            today={today}
+            schedule={schedule}
+            tasks={tasks}
+            onEdit={setSelected}
+          />
+        ) : (
+          <WeekGrid
+            dates={week}
+            today={today}
+            schedule={schedule}
+            tasks={tasks}
+            onEdit={setSelected}
+            onMove={(id, changes) => updateSchedule(id, changes)}
+          />
+        ))}
 
       {view === 'day' && (
         <DayView
           date={cursor}
           events={visible(cursor)}
-          tasks={tasks.filter(
-            (task) => task.due === localDate(cursor),
-          )}
+          tasks={tasks.filter((task) => task.due === localDate(cursor))}
         />
       )}
 
@@ -278,16 +243,9 @@ export function Timetable() {
         />
       )}
 
-      {view === 'agenda' && (
-        <Agenda
-          start={cursor}
-          events={visible}
-        />
-      )}
+      {view === 'agenda' && <Agenda start={cursor} events={visible} />}
 
-      {ai && (
-        <AISchedule onClose={() => setAi(false)} />
-      )}
+      {ai && <AISchedule onClose={() => setAi(false)} />}
 
       {selected && (
         <Modal
@@ -312,23 +270,13 @@ export function Timetable() {
             <input
               className="input"
               type="date"
-              value={
-                selected.date ||
-                localDate(
-                  addDays(
-                    weekStart(cursor),
-                    selected.day,
-                  ),
-                )
-              }
+              value={selected.date || localDate(addDays(weekStart(cursor), selected.day))}
               onChange={(event) => {
                 const value = event.target.value;
 
                 if (!value) return;
 
-                const selectedDate = new Date(
-                  `${value}T00:00:00`,
-                );
+                const selectedDate = new Date(`${value}T00:00:00`);
 
                 setSelected({
                   ...selected,
@@ -379,10 +327,7 @@ export function Timetable() {
               <button
                 className="btn btn-primary"
                 onClick={() => {
-                  if (
-                    !selected.title.trim() ||
-                    mins(selected.end) <= mins(selected.start)
-                  ) {
+                  if (!selected.title.trim() || mins(selected.end) <= mins(selected.start)) {
                     return;
                   }
 
@@ -393,10 +338,7 @@ export function Timetable() {
                 Save changes
               </button>
 
-              <button
-                className="btn btn-danger"
-                onClick={() => setConfirmDelete(true)}
-              >
+              <button className="btn btn-danger" onClick={() => setConfirmDelete(true)}>
                 <Trash2
                   size={15}
                   style={{
@@ -417,13 +359,9 @@ export function Timetable() {
                   borderRadius: 10,
                 }}
               >
-                <strong>
-                  Delete this calendar session?
-                </strong>
+                <strong>Delete this calendar session?</strong>
 
-                <span className="muted">
-                  This action cannot be undone.
-                </span>
+                <span className="muted">This action cannot be undone.</span>
 
                 <div
                   style={{
@@ -431,19 +369,11 @@ export function Timetable() {
                     gap: 8,
                   }}
                 >
-                  <button
-                    className="btn btn-danger"
-                    onClick={handleDelete}
-                  >
+                  <button className="btn btn-danger" onClick={handleDelete}>
                     Yes, delete
                   </button>
 
-                  <button
-                    className="btn btn-soft"
-                    onClick={() =>
-                      setConfirmDelete(false)
-                    }
-                  >
+                  <button className="btn btn-soft" onClick={() => setConfirmDelete(false)}>
                     Cancel
                   </button>
                 </div>
@@ -454,26 +384,18 @@ export function Timetable() {
       )}
 
       {add && (
-        <Modal
-          title="Add to calendar"
-          onClose={() => setAdd(false)}
-        >
+        <Modal title="Add to calendar" onClose={() => setAdd(false)}>
           <form
             onSubmit={(event) => {
               event.preventDefault();
 
               const trimmedTitle = title.trim();
 
-              if (
-                !trimmedTitle ||
-                mins(end) <= mins(start)
-              ) {
+              if (!trimmedTitle || mins(end) <= mins(start)) {
                 return;
               }
 
-              const chosen = new Date(
-                `${date}T00:00:00`,
-              );
+              const chosen = new Date(`${date}T00:00:00`);
 
               addSchedule({
                 title: trimmedTitle,
@@ -499,18 +421,14 @@ export function Timetable() {
               className="input"
               placeholder="Class, study session, or event"
               value={title}
-              onChange={(event) =>
-                setTitle(event.target.value)
-              }
+              onChange={(event) => setTitle(event.target.value)}
             />
 
             <input
               className="input"
               type="date"
               value={date}
-              onChange={(event) =>
-                setDate(event.target.value)
-              }
+              onChange={(event) => setDate(event.target.value)}
             />
 
             <div
@@ -523,31 +441,93 @@ export function Timetable() {
                 className="input"
                 type="time"
                 value={start}
-                onChange={(event) =>
-                  setStart(event.target.value)
-                }
+                onChange={(event) => setStart(event.target.value)}
               />
 
               <input
                 className="input"
                 type="time"
                 value={end}
-                onChange={(event) =>
-                  setEnd(event.target.value)
-                }
+                onChange={(event) => setEnd(event.target.value)}
               />
             </div>
 
-            <button
-              className="btn btn-primary"
-              type="submit"
-            >
+            <button className="btn btn-primary" type="submit">
               Add to calendar
             </button>
           </form>
         </Modal>
       )}
     </Page>
+  );
+}
+
+function MobileWeek({
+  dates,
+  today,
+  schedule,
+  tasks,
+  onEdit,
+}: {
+  dates: Date[];
+  today: string;
+  schedule: ScheduleItem[];
+  tasks: Array<{ id: string; title: string; due?: string; status?: string }>;
+  onEdit: (item: ScheduleItem) => void;
+}) {
+  return (
+    <div className="mobile-week" aria-label="Weekly schedule">
+      {dates.map((date) => {
+        const dateKey = localDate(date);
+        const events = schedule
+          .filter((item) => sameEvent(item, date))
+          .sort((a, b) => mins(a.start) - mins(b.start));
+        const due = tasks.filter((task) => task.due === dateKey && task.status !== 'done');
+        return (
+          <section
+            className={'card mobile-week-day' + (dateKey === today ? ' today' : '')}
+            key={dateKey}
+          >
+            <header>
+              <h2>{new Intl.DateTimeFormat(undefined, { weekday: 'long' }).format(date)}</h2>
+              <span>
+                {new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' }).format(
+                  date,
+                )}
+              </span>
+            </header>
+            <div className="mobile-week-events">
+              {events.map((item) => (
+                <button
+                  type="button"
+                  className="mobile-week-event"
+                  key={item.id}
+                  style={{ borderColor: item.color }}
+                  onClick={() => onEdit(item)}
+                  aria-label={`Edit ${item.title}, ${item.start} to ${item.end}`}
+                >
+                  <time>
+                    {item.start}–{item.end}
+                  </time>
+                  <span>
+                    <b>{item.title}</b>
+                    <small>{item.location || item.kind}</small>
+                  </span>
+                </button>
+              ))}
+              {due.map((task) => (
+                <p className="mobile-week-task" key={task.id}>
+                  Due: {task.title}
+                </p>
+              ))}
+              {!events.length && !due.length && (
+                <p className="mobile-week-empty">Nothing scheduled. Enjoy the open space.</p>
+              )}
+            </div>
+          </section>
+        );
+      })}
+    </div>
   );
 }
 
@@ -569,14 +549,10 @@ function WeekGrid({
     status?: string;
   }>;
   onEdit: (item: ScheduleItem) => void;
-  onMove: (
-    id: string,
-    changes: Partial<ScheduleItem>,
-  ) => void;
+  onMove: (id: string, changes: Partial<ScheduleItem>) => void;
 }) {
   const now = new Date();
-  const current =
-    now.getHours() * 60 + now.getMinutes();
+  const current = now.getHours() * 60 + now.getMinutes();
 
   return (
     <div className="card timetable-card">
@@ -592,12 +568,7 @@ function WeekGrid({
           {dates.map((date, index) => (
             <div
               key={localDate(date)}
-              className={
-                'day-head ' +
-                (localDate(date) === today
-                  ? 'today'
-                  : '')
-              }
+              className={'day-head ' + (localDate(date) === today ? 'today' : '')}
             >
               {names[index]}
 
@@ -615,24 +586,18 @@ function WeekGrid({
             overflowX: 'hidden',
           }}
         >
-          <div
-            className="timetable-hours"
-            aria-hidden="true"
-          >
-            {Array.from(
-              { length: 24 },
-              (_, hour) => (
-                <span
-                  className="hour"
-                  key={hour}
-                  style={{
-                    top: hour * HOUR_HEIGHT,
-                  }}
-                >
-                  {String(hour).padStart(2, '0')}:00
-                </span>
-              ),
-            )}
+          <div className="timetable-hours" aria-hidden="true">
+            {Array.from({ length: 24 }, (_, hour) => (
+              <span
+                className="hour"
+                key={hour}
+                style={{
+                  top: hour * HOUR_HEIGHT,
+                }}
+              >
+                {String(hour).padStart(2, '0')}:00
+              </span>
+            ))}
           </div>
 
           <div
@@ -642,42 +607,29 @@ function WeekGrid({
               height: `${24 * HOUR_HEIGHT}px`,
             }}
           >
-            {Array.from(
-              { length: 25 },
-              (_, hour) => (
-                <div
-                  key={`line-${hour}`}
-                  style={{
-                    position: 'absolute',
-                    top: hour * HOUR_HEIGHT,
-                    left: 56,
-                    right: 0,
-                    borderTop:
-                      '1px solid var(--border)',
-                    pointerEvents: 'none',
-                  }}
-                />
-              ),
-            )}
+            {Array.from({ length: 25 }, (_, hour) => (
+              <div
+                key={`line-${hour}`}
+                style={{
+                  position: 'absolute',
+                  top: hour * HOUR_HEIGHT,
+                  left: 56,
+                  right: 0,
+                  borderTop: '1px solid var(--border)',
+                  pointerEvents: 'none',
+                }}
+              />
+            ))}
 
             {schedule.map((item) => {
-              const eventDate = getEventDate(
-                item,
-                dates[0],
-              );
+              const eventDate = getEventDate(item, dates[0]);
 
-              const column = dates.findIndex(
-                (date) =>
-                  localDate(date) === eventDate,
-              );
+              const column = dates.findIndex((date) => localDate(date) === eventDate);
 
               if (column < 0) return null;
 
               const startMinutes = mins(item.start);
-              const endMinutes = Math.min(
-                DAY_END,
-                mins(item.end),
-              );
+              const endMinutes = Math.min(DAY_END, mins(item.end));
 
               const isNow =
                 localDate(dates[column]) === today &&
@@ -701,17 +653,11 @@ function WeekGrid({
               .filter(
                 (task) =>
                   task.due &&
-                  dates.some(
-                    (date) =>
-                      localDate(date) === task.due,
-                  ) &&
+                  dates.some((date) => localDate(date) === task.due) &&
                   task.status !== 'done',
               )
               .map((task) => {
-                const column = dates.findIndex(
-                  (date) =>
-                    localDate(date) === task.due,
-                );
+                const column = dates.findIndex((date) => localDate(date) === task.due);
 
                 return (
                   <div
@@ -746,25 +692,14 @@ function EventBlock({
   dates: Date[];
   active: boolean;
   onEdit: (item: ScheduleItem) => void;
-  onMove: (
-    id: string,
-    changes: Partial<ScheduleItem>,
-  ) => void;
+  onMove: (id: string, changes: Partial<ScheduleItem>) => void;
 }) {
   const startMinutes = mins(item.start);
-  const endMinutes = Math.min(
-    DAY_END,
-    mins(item.end),
-  );
+  const endMinutes = Math.min(DAY_END, mins(item.end));
 
-  const top =
-    startMinutes * PIXELS_PER_MINUTE;
+  const top = startMinutes * PIXELS_PER_MINUTE;
 
-  const height = Math.max(
-    (endMinutes - startMinutes) *
-      PIXELS_PER_MINUTE,
-    34,
-  );
+  const height = Math.max((endMinutes - startMinutes) * PIXELS_PER_MINUTE, 34);
 
   const [offset, setOffset] = useState({
     x: 0,
@@ -782,58 +717,39 @@ function EventBlock({
 
   const ignoreClick = useRef(false);
 
-  const beginDrag = (
-    event: React.PointerEvent<HTMLButtonElement>,
-  ) => {
+  const beginDrag = (event: React.PointerEvent<HTMLButtonElement>) => {
     if (event.button !== 0) return;
 
-    const body =
-      event.currentTarget.closest(
-        '.timetable-body',
-      );
+    const body = event.currentTarget.closest('.timetable-body');
 
     if (!(body instanceof HTMLElement)) return;
 
-    const bounds =
-      event.currentTarget.getBoundingClientRect();
+    const bounds = event.currentTarget.getBoundingClientRect();
 
-    event.currentTarget.setPointerCapture(
-      event.pointerId,
-    );
+    event.currentTarget.setPointerCapture(event.pointerId);
 
     drag.current = {
       pointerId: event.pointerId,
       startX: event.clientX,
       startY: event.clientY,
-      grabOffsetY:
-        event.clientY - bounds.top,
+      grabOffsetY: event.clientY - bounds.top,
       body,
       moved: false,
     };
   };
 
-  const moveDrag = (
-    event: React.PointerEvent<HTMLButtonElement>,
-  ) => {
+  const moveDrag = (event: React.PointerEvent<HTMLButtonElement>) => {
     const current = drag.current;
 
-    if (
-      !current ||
-      current.pointerId !== event.pointerId
-    ) {
+    if (!current || current.pointerId !== event.pointerId) {
       return;
     }
 
-    const deltaX =
-      event.clientX - current.startX;
+    const deltaX = event.clientX - current.startX;
 
-    const deltaY =
-      event.clientY - current.startY;
+    const deltaY = event.clientY - current.startY;
 
-    if (
-      Math.abs(deltaX) > 4 ||
-      Math.abs(deltaY) > 4
-    ) {
+    if (Math.abs(deltaX) > 4 || Math.abs(deltaY) > 4) {
       current.moved = true;
     }
 
@@ -845,15 +761,10 @@ function EventBlock({
     }
   };
 
-  const finishDrag = (
-    event: React.PointerEvent<HTMLButtonElement>,
-  ) => {
+  const finishDrag = (event: React.PointerEvent<HTMLButtonElement>) => {
     const current = drag.current;
 
-    if (
-      !current ||
-      current.pointerId !== event.pointerId
-    ) {
+    if (!current || current.pointerId !== event.pointerId) {
       return;
     }
 
@@ -868,58 +779,30 @@ function EventBlock({
       ignoreClick.current = false;
     }, 0);
 
-    const bounds =
-      current.body.getBoundingClientRect();
+    const bounds = current.body.getBoundingClientRect();
 
-    const columnWidth =
-      (bounds.width - 56) / 7;
+    const columnWidth = (bounds.width - 56) / 7;
 
     const nextColumn = Math.max(
       0,
-      Math.min(
-        6,
-        Math.floor(
-          (event.clientX -
-            bounds.left -
-            56) /
-            columnWidth,
-        ),
-      ),
+      Math.min(6, Math.floor((event.clientX - bounds.left - 56) / columnWidth)),
     );
 
-    const duration =
-      endMinutes - startMinutes;
+    const duration = endMinutes - startMinutes;
 
-    const dropTop =
-      event.clientY -
-      bounds.top +
-      current.body.scrollTop -
-      current.grabOffsetY;
+    const dropTop = event.clientY - bounds.top + current.body.scrollTop - current.grabOffsetY;
 
     // Snap to 30 minutes.
-    const snappedStart =
-      Math.round(
-        dropTop /
-          (30 * PIXELS_PER_MINUTE),
-      ) *
-      30;
+    const snappedStart = Math.round(dropTop / (30 * PIXELS_PER_MINUTE)) * 30;
 
-    const nextStart = Math.max(
-      DAY_START,
-      Math.min(
-        DAY_END - duration,
-        snappedStart,
-      ),
-    );
+    const nextStart = Math.max(DAY_START, Math.min(DAY_END - duration, snappedStart));
 
     const nextDate = dates[nextColumn];
 
     onMove(item.id, {
       day: nextDate.getDay(),
       start: timeFromMinutes(nextStart),
-      end: timeFromMinutes(
-        nextStart + duration,
-      ),
+      end: timeFromMinutes(nextStart + duration),
       ...(item.date
         ? {
             date: localDate(nextDate),
@@ -943,23 +826,17 @@ function EventBlock({
           onEdit(item);
         }
       }}
-      className={
-        'timetable-event ' +
-        (active ? 'active ' : '')
-      }
+      className={'timetable-event ' + (active ? 'active ' : '')}
       style={{
         position: 'absolute',
         left: `calc(56px + (100% - 56px) / 7 * ${col})`,
         top,
-        width:
-          'calc((100% - 56px) / 7 - 8px)',
+        width: 'calc((100% - 56px) / 7 - 8px)',
         height,
         borderColor: item.color,
         background: `${item.color}26`,
         transform:
-          offset.x || offset.y
-            ? `translate(${offset.x}px, ${offset.y}px) scale(1.03)`
-            : undefined,
+          offset.x || offset.y ? `translate(${offset.x}px, ${offset.y}px) scale(1.03)` : undefined,
       }}
     >
       <b>{item.title}</b>
@@ -993,62 +870,44 @@ function DayView({
           overflowY: 'auto',
         }}
       >
-        {Array.from(
-          { length: 24 },
-          (_, hour) => (
-            <div
-              className="day-hour"
-              key={hour}
-            >
-              <span>
-                {String(hour).padStart(2, '0')}:00
-              </span>
+        {Array.from({ length: 24 }, (_, hour) => (
+          <div className="day-hour" key={hour}>
+            <span>{String(hour).padStart(2, '0')}:00</span>
 
-              <div>
-                {events
-                  .filter(
-                    (event) =>
-                      Math.floor(
-                        mins(event.start) / 60,
-                      ) === hour,
-                  )
-                  .map((event) => (
-                    <article
-                      key={event.id}
-                      style={{
-                        borderColor: event.color,
-                      }}
-                    >
-                      <b>{event.title}</b>
+            <div>
+              {events
+                .filter((event) => Math.floor(mins(event.start) / 60) === hour)
+                .map((event) => (
+                  <article
+                    key={event.id}
+                    style={{
+                      borderColor: event.color,
+                    }}
+                  >
+                    <b>{event.title}</b>
 
-                      <small>
-                        {event.start}–{event.end}
-                      </small>
-                    </article>
-                  ))}
-              </div>
+                    <small>
+                      {event.start}–{event.end}
+                    </small>
+                  </article>
+                ))}
             </div>
-          ),
-        )}
+          </div>
+        ))}
       </div>
 
       {tasks.length > 0 && (
         <div className="day-tasks">
           <b>
             Tasks due on{' '}
-            {new Intl.DateTimeFormat(
-              undefined,
-              {
-                month: 'short',
-                day: 'numeric',
-              },
-            ).format(date)}
+            {new Intl.DateTimeFormat(undefined, {
+              month: 'short',
+              day: 'numeric',
+            }).format(date)}
           </b>
 
           {tasks.map((task) => (
-            <span key={task.id}>
-              • {task.title}
-            </span>
+            <span key={task.id}>• {task.title}</span>
           ))}
         </div>
       )}
@@ -1084,47 +943,34 @@ function MonthView({
       <div className="month-grid">
         {days.map((date) => {
           const inMonth =
-            date.getMonth() === cursor.getMonth() &&
-            date.getFullYear() ===
-              cursor.getFullYear();
+            date.getMonth() === cursor.getMonth() && date.getFullYear() === cursor.getFullYear();
 
           const items = events(date);
 
-          const due = tasks.filter(
-            (task) =>
-              task.due === localDate(date),
-          );
+          const due = tasks.filter((task) => task.due === localDate(date));
 
           return (
             <button
-              className={
-                !inMonth ? 'muted-day' : ''
-              }
+              className={!inMonth ? 'muted-day' : ''}
               onClick={() => onPick(date)}
               key={localDate(date)}
             >
               <span>{date.getDate()}</span>
 
-              {items
-                .slice(0, 2)
-                .map((event) => (
-                  <i
-                    key={event.id}
-                    style={{
-                      background: event.color,
-                    }}
-                  >
-                    {event.title}
-                  </i>
-                ))}
+              {items.slice(0, 2).map((event) => (
+                <i
+                  key={event.id}
+                  style={{
+                    background: event.color,
+                  }}
+                >
+                  {event.title}
+                </i>
+              ))}
 
-              {due
-                .slice(0, 1)
-                .map((task) => (
-                  <em key={task.id}>
-                    • {task.title}
-                  </em>
-                ))}
+              {due.slice(0, 1).map((task) => (
+                <em key={task.id}>• {task.title}</em>
+              ))}
             </button>
           );
         })}
@@ -1133,31 +979,19 @@ function MonthView({
   );
 }
 
-function Agenda({
-  start,
-  events,
-}: {
-  start: Date;
-  events: (date: Date) => ScheduleItem[];
-}) {
-  const days = Array.from(
-    { length: 14 },
-    (_, index) => addDays(start, index),
-  );
+function Agenda({ start, events }: { start: Date; events: (date: Date) => ScheduleItem[] }) {
+  const days = Array.from({ length: 14 }, (_, index) => addDays(start, index));
 
   return (
     <section className="card agenda-view">
       {days.map((date) => (
         <div key={localDate(date)}>
           <h3>
-            {new Intl.DateTimeFormat(
-              undefined,
-              {
-                weekday: 'long',
-                month: 'short',
-                day: 'numeric',
-              },
-            ).format(date)}
+            {new Intl.DateTimeFormat(undefined, {
+              weekday: 'long',
+              month: 'short',
+              day: 'numeric',
+            }).format(date)}
           </h3>
 
           {events(date).length ? (
@@ -1173,16 +1007,12 @@ function Agenda({
                 </b>
 
                 <span>
-                  {event.end} ·{' '}
-                  {event.location ||
-                    'Scheduled'}
+                  {event.end} · {event.location || 'Scheduled'}
                 </span>
               </article>
             ))
           ) : (
-            <p className="muted">
-              Nothing scheduled
-            </p>
+            <p className="muted">Nothing scheduled</p>
           )}
         </div>
       ))}
