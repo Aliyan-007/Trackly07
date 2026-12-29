@@ -11,11 +11,13 @@ import {
   Pie,
   Cell,
 } from 'recharts';
+
 export function Analytics() {
   const { tasks, habits, schedule } = useTracklyStore();
-  const done = tasks.filter((x) => x.status === 'done').length,
-    open = tasks.filter((x) => x.status !== 'done').length,
-    checkins = habits.reduce((a, h) => a + h.completed.length, 0);
+  const done = tasks.filter((task) => task.status === 'done').length;
+  const open = tasks.filter((task) => task.status !== 'done').length;
+  const checkins = habits.reduce((total, habit) => total + habit.completed.length, 0);
+
   if (!tasks.length && !habits.length && !schedule.length)
     return (
       <Page title="Insights" eyebrow="Built from your activity">
@@ -28,70 +30,77 @@ export function Analytics() {
         </section>
       </Page>
     );
-  const weekly = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((day, i) => ({
+
+  const weekly = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((day, index) => ({
     day,
     value: tasks.filter(
-      (t) => t.status === 'done' && new Date(t.createdAt).getDay() === (i + 1) % 7,
+      (task) => task.status === 'done' && new Date(task.createdAt).getDay() === (index + 1) % 7,
     ).length,
   }));
   const status = [
     { name: 'Done', value: done, color: '#54a580' },
     { name: 'Open', value: open, color: '#df7c62' },
   ];
+  const stats = [
+    ['Completed tasks', String(done), 'recorded'],
+    ['Habit check-ins', String(checkins), 'recorded'],
+    ['Planned sessions', String(schedule.length), 'on your timetable'],
+  ];
+
   return (
     <Page title="Insights" eyebrow="Built from your activity">
-      <div
-        style={{ display: 'grid', gridTemplateColumns: '1.45fr 1fr', gap: 18 }}
-        className="grid-collapse"
-      >
-        <section className="card" style={{ padding: 22 }}>
-          <h2 style={{ fontSize: 15, margin: 0 }}>Weekly momentum</h2>
-          <div style={{ height: 250 }}>
-            <ResponsiveContainer>
-              <BarChart data={weekly}>
+      <div className="analytics-grid">
+        <section className="card chart-card">
+          <h2>Weekly momentum</h2>
+          <p className="muted">Completed tasks by the day they were recorded.</p>
+          <div className="chart-frame chart-frame-wide">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={weekly} margin={{ top: 12, right: 8, left: -20, bottom: 0 }}>
                 <XAxis dataKey="day" />
-                <YAxis hide />
+                <YAxis hide allowDecimals={false} />
                 <Tooltip />
-                <Bar dataKey="value" fill="#292a29" radius={[5, 5, 0, 0]} />
+                <Bar dataKey="value" fill="var(--t-primary)" radius={[5, 5, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
+          <ul className="sr-only">
+            {weekly.map((day) => (
+              <li key={day.day}>
+                {day.day}: {day.value} completed tasks
+              </li>
+            ))}
+          </ul>
         </section>
-        <section className="card" style={{ padding: 22 }}>
-          <h2 style={{ fontSize: 15, margin: 0 }}>Task balance</h2>
-          <div style={{ height: 210 }}>
-            <ResponsiveContainer>
+        <section className="card chart-card">
+          <h2>Task balance</h2>
+          <p className="muted">A simple view of your current workload.</p>
+          <div className="chart-frame">
+            <ResponsiveContainer width="100%" height="100%">
               <PieChart>
                 <Pie data={status} dataKey="value" innerRadius={50} outerRadius={70}>
-                  {status.map((x) => (
-                    <Cell key={x.name} fill={x.color} />
+                  {status.map((item) => (
+                    <Cell key={item.name} fill={item.color} />
                   ))}
                 </Pie>
                 <Tooltip />
               </PieChart>
             </ResponsiveContainer>
           </div>
+          <div className="chart-legend">
+            {status.map((item) => (
+              <span key={item.name}>
+                <i style={{ background: item.color }} /> {item.name}: {item.value}
+              </span>
+            ))}
+          </div>
         </section>
       </div>
-      <section
-        style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 14, marginTop: 18 }}
-        className="grid-collapse"
-      >
-        {[
-          ['Completed tasks', String(done), 'recorded'],
-          ['Habit check-ins', String(checkins), 'recorded'],
-          ['Planned sessions', String(schedule.length), 'on your timetable'],
-        ].map((x) => (
-          <div className="card" style={{ padding: 20 }} key={x[0]}>
-            <div className="muted" style={{ fontSize: 12 }}>
-              {x[0]}
-            </div>
-            <div className="serif" style={{ fontSize: 28, marginTop: 9 }}>
-              {x[1]}
-            </div>
-            <div className="muted" style={{ fontSize: 12 }}>
-              {x[2]}
-            </div>
+      <section className="stats-grid" aria-label="Workspace totals">
+        {stats.map(([label, value, note]) => (
+          <div className="card stat-card" key={label}>
+            <div className="muted">{label}</div>
+            <div className="serif stat-value">{value}</div>
+            <div className="muted tiny">{note}</div>
           </div>
         ))}
       </section>

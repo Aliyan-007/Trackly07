@@ -1,6 +1,6 @@
 import { App } from '@capacitor/app';
 import type { PluginListenerHandle } from '@capacitor/core';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { completeNativeAuth } from '../../services/nativeAuth';
 import { isNativePlatform } from '../../services/platform';
 import { supabase } from '../../services/supabase';
@@ -8,22 +8,32 @@ import { supabase } from '../../services/supabase';
 /** Bridges Android auth deep links into Supabase without putting tokens in the URL bar. */
 export function NativeAuth() {
   const [error, setError] = useState('');
+  const [attempt, setAttempt] = useState(0);
+  const lastUrl = useRef('');
 
   useEffect(() => {
     if (!isNativePlatform() || !supabase) return;
     let disposed = false;
     let listener: PluginListenerHandle | undefined;
 
+    const closeSystemBrowser = async () => {
+      const { Browser } = await import('@capacitor/browser');
+      await Browser.close().catch(() => undefined);
+    };
+
     const handle = async (rawUrl: string) => {
-      if (!rawUrl.startsWith('trackly:')) return;
+      if (!rawUrl.startsWith('trackly:') || lastUrl.current === rawUrl) return;
+      lastUrl.current = rawUrl;
       try {
         const result = await completeNativeAuth(rawUrl);
+        await closeSystemBrowser();
         if (disposed) return;
         setError('');
         window.history.replaceState(null, '', result.path);
         if (result.recovery) window.dispatchEvent(new Event('trackly:password-recovery'));
         window.dispatchEvent(new Event('popstate'));
       } catch (cause) {
+        await closeSystemBrowser();
         if (!disposed) {
           setError(cause instanceof Error ? cause.message : 'Sign-in could not be completed.');
         }
@@ -49,15 +59,27 @@ export function NativeAuth() {
       disposed = true;
       if (listener) void listener.remove();
     };
-  }, []);
+  }, [attempt]);
 
   if (!error) return null;
   return (
     <div className="native-notice" role="alert">
       <span>{error}</span>
-      <button type="button" className="btn btn-soft" onClick={() => setError('')}>
-        Dismiss
-      </button>
+      <div className="button-row">
+        <button
+          type="button"
+          className="btn btn-soft"
+          onClick={() => {
+            lastUrl.current = '';
+            setAttempt((value) => value + 1);
+          }}
+        >
+          Try again
+        </button>
+        <button type="button" className="btn btn-soft" onClick={() => setError('')}>
+          Dismiss
+        </button>
+      </div>
     </div>
   );
 }

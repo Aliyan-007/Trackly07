@@ -4,6 +4,10 @@ import { X } from '../shared/Icons';
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
+// Android Back and Escape must close only the topmost dialog. This also prevents
+// an edit dialog and its confirmation from closing together.
+const dialogStack: HTMLDivElement[] = [];
+
 export function Modal({
   title,
   onClose,
@@ -28,19 +32,24 @@ export function Modal({
     document.body.style.overflow = 'hidden';
 
     const panel = panelRef.current;
+    if (!panel) return;
+    dialogStack.push(panel);
+
     const initial =
-      panel?.querySelector<HTMLElement>('[data-modal-initial-focus]') ||
-      panel?.querySelector<HTMLElement>('input:not([type="hidden"]), textarea, select') ||
-      panel?.querySelector<HTMLElement>('button');
+      panel.querySelector<HTMLElement>('[data-modal-initial-focus]') ||
+      panel.querySelector<HTMLElement>('input:not([type="hidden"]), textarea, select') ||
+      panel.querySelector<HTMLElement>('button');
     initial?.focus();
 
+    const isTopmost = () => dialogStack[dialogStack.length - 1] === panel;
     const onKeyDown = (event: KeyboardEvent) => {
+      if (!isTopmost()) return;
       if (event.key === 'Escape') {
         event.preventDefault();
         closeRef.current();
         return;
       }
-      if (event.key !== 'Tab' || !panel) return;
+      if (event.key !== 'Tab') return;
       const focusable = Array.from(panel.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
         (element) => !element.hasAttribute('disabled'),
       );
@@ -59,10 +68,14 @@ export function Modal({
         first.focus();
       }
     };
-    const onNativeBack = () => closeRef.current();
+    const onNativeBack = () => {
+      if (isTopmost()) closeRef.current();
+    };
     document.addEventListener('keydown', onKeyDown);
     document.addEventListener('trackly:close-dialog', onNativeBack);
     return () => {
+      const index = dialogStack.lastIndexOf(panel);
+      if (index >= 0) dialogStack.splice(index, 1);
       document.body.style.overflow = previousOverflow;
       document.removeEventListener('keydown', onKeyDown);
       document.removeEventListener('trackly:close-dialog', onNativeBack);
@@ -73,10 +86,6 @@ export function Modal({
   return (
     <div
       className="modal-backdrop"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby={title ? titleId : undefined}
-      aria-label={title ? undefined : 'Dialog'}
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
@@ -84,8 +93,11 @@ export function Modal({
       <div
         ref={panelRef}
         className="card modal-panel"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={title ? titleId : undefined}
+        aria-label={title ? undefined : 'Dialog'}
         tabIndex={-1}
-        onClick={(event) => event.stopPropagation()}
       >
         <div className="modal-header">
           {title && (

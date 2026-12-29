@@ -11,13 +11,23 @@ import {
   type StudyFileKind,
 } from '../services/studyFileType';
 import {
+  deleteStudyMaterial,
   downloadStudyMaterial,
   listStudyMaterials,
   openStudyMaterial,
   shareStudyMaterial,
   type StudyMaterial,
 } from '../services/materials';
-import { Upload, FileText, Copy, LoaderCircle } from '../components/shared/Icons';
+import {
+  Upload,
+  FileText,
+  Copy,
+  LoaderCircle,
+  Trash2,
+  RefreshCw,
+} from '../components/shared/Icons';
+import { MaterialSkeleton } from '../components/shared/Feedback';
+import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 
 const ACCEPT =
   '.pdf,.pptx,application/pdf,application/vnd.openxmlformats-officedocument.presentationml.presentation';
@@ -47,9 +57,11 @@ export function StudyFiles() {
   const [notes, setNotes] = useState('');
   const [busy, setBusy] = useState(false);
   const [materials, setMaterials] = useState<StudyMaterial[]>([]);
-  const [materialsLoading, setMaterialsLoading] = useState(false);
+  const [materialsLoading, setMaterialsLoading] = useState(Boolean(user && supabase));
   const [materialsError, setMaterialsError] = useState('');
   const [materialBusy, setMaterialBusy] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<StudyMaterial | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
 
   const message = useCallback((text: string, nextTone: Tone = 'info') => {
     setStatus(text);
@@ -60,6 +72,7 @@ export function StudyFiles() {
     if (!user || !supabase) {
       setMaterials([]);
       setMaterialsError('');
+      setMaterialsLoading(false);
       return;
     }
     setMaterialsLoading(true);
@@ -197,6 +210,21 @@ export function StudyFiles() {
     }
   };
 
+  const removeMaterial = async () => {
+    if (!deleting || deleteBusy) return;
+    setDeleteBusy(true);
+    try {
+      await deleteStudyMaterial(deleting);
+      setDeleting(null);
+      message('Material deleted from private storage.', 'success');
+      await refreshMaterials();
+    } catch (error) {
+      message(error instanceof Error ? error.message : 'The file could not be deleted.', 'error');
+    } finally {
+      setDeleteBusy(false);
+    }
+  };
+
   const copyNotes = async () => {
     try {
       await copyText(notes);
@@ -246,7 +274,17 @@ export function StudyFiles() {
             </button>
           </div>
         )}
-        {status && (
+        {busy && (
+          <div className="upload-progress" role="status" aria-live="polite">
+            <LoaderCircle size={18} className="spin" aria-hidden="true" />
+            <div>
+              <b>Creating your study notes</b>
+              <progress aria-label="Study notes generation in progress" />
+              <span>{status || 'Working through the secure upload and notes steps…'}</span>
+            </div>
+          </div>
+        )}
+        {status && !busy && (
           <p className="form-status" data-tone={tone} role={tone === 'error' ? 'alert' : 'status'}>
             {status}
           </p>
@@ -270,42 +308,59 @@ export function StudyFiles() {
           <h2 id="uploaded-materials-title">Uploaded materials</h2>
           <p className="muted tiny">Private to your account. Links expire after five minutes.</p>
         </div>
-        {materialsLoading && <p className="material-empty">Loading your materials…</p>}
-        {materialsError && (
-          <p className="material-empty form-status" data-tone="error" role="alert">
-            {materialsError}
-          </p>
+        {materialsLoading && <MaterialSkeleton />}
+        {materialsError && !materialsLoading && (
+          <div className="card material-empty inline-error" data-tone="error" role="alert">
+            <span>{materialsError}</span>
+            <button type="button" className="btn btn-soft" onClick={() => void refreshMaterials()}>
+              <RefreshCw size={16} /> Retry loading
+            </button>
+          </div>
         )}
         {!materialsLoading && !materialsError && !materials.length && (
           <div className="card material-empty">No uploaded materials yet.</div>
         )}
-        {materials.map((material) => (
-          <article className="card material-item" key={material.path}>
-            <div>
-              <b>{material.name}</b>
-              <small>
-                {formatBytes(material.size)} · {formatDate(material.createdAt)} ·{' '}
-                {material.kind === 'pdf' ? 'PDF' : material.kind === 'pptx' ? 'PowerPoint' : 'File'}
-              </small>
-            </div>
-            <div className="material-actions">
-              {(['open', 'download', 'share'] as MaterialAction[]).map((action) => (
+        {!materialsLoading &&
+          materials.map((material) => (
+            <article className="card material-item" key={material.path}>
+              <div>
+                <b>{material.name}</b>
+                <small>
+                  {formatBytes(material.size)} · {formatDate(material.createdAt)} ·{' '}
+                  {material.kind === 'pdf'
+                    ? 'PDF'
+                    : material.kind === 'pptx'
+                      ? 'PowerPoint'
+                      : 'File'}
+                </small>
+              </div>
+              <div className="material-actions">
+                {(['open', 'download', 'share'] as MaterialAction[]).map((action) => (
+                  <button
+                    type="button"
+                    className="btn btn-soft"
+                    key={action}
+                    disabled={materialBusy !== null || deleteBusy}
+                    onClick={() => void runMaterialAction(material, action)}
+                  >
+                    {materialBusy === `${action}:${material.path}` ? (
+                      <LoaderCircle size={14} className="spin" />
+                    ) : null}
+                    {action === 'open' ? 'Open' : action === 'download' ? 'Download' : 'Share'}
+                  </button>
+                ))}
                 <button
                   type="button"
-                  className="btn btn-soft"
-                  key={action}
-                  disabled={materialBusy !== null}
-                  onClick={() => void runMaterialAction(material, action)}
+                  className="btn btn-danger-soft"
+                  aria-label={`Delete ${material.name}`}
+                  disabled={materialBusy !== null || deleteBusy}
+                  onClick={() => setDeleting(material)}
                 >
-                  {materialBusy === `${action}:${material.path}` ? (
-                    <LoaderCircle size={14} className="spin" />
-                  ) : null}
-                  {action === 'open' ? 'Open' : action === 'download' ? 'Download' : 'Share'}
+                  <Trash2 size={16} /> Delete
                 </button>
-              ))}
-            </div>
-          </article>
-        ))}
+              </div>
+            </article>
+          ))}
       </section>
 
       <p className="muted tiny">
@@ -313,6 +368,18 @@ export function StudyFiles() {
         relying on it. Android downloads use the system share sheet; no broad storage permission is
         requested.
       </p>
+      {deleting && (
+        <ConfirmDialog
+          title="Delete this study material?"
+          description={`“${deleting.name}” will be permanently removed from your private storage. Generated notes on this screen will remain until you clear them.`}
+          confirmLabel={deleteBusy ? 'Deleting…' : 'Delete material'}
+          cancelLabel="Keep material"
+          onCancel={() => {
+            if (!deleteBusy) setDeleting(null);
+          }}
+          onConfirm={() => void removeMaterial()}
+        />
+      )}
     </Page>
   );
 }

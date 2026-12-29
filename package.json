@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "test": "node --test tests/*.test.mjs",
+    "test": "node --experimental-strip-types --test tests/*.test.mjs",
+    "test:mobile": "node --experimental-strip-types --test tests/mobileUi.test.mjs",
     "test:welcome": "node --test tests/welcome.test.mjs",
     "test:assistant": "node --test tests/assistant.test.mjs",
     "test:study-files": "node --test tests/studyFileType.test.mjs",

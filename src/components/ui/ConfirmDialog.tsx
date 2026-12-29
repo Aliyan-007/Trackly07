@@ -6,11 +6,15 @@ export function ConfirmDialog({
   description,
   onCancel,
   onConfirm,
+  confirmLabel = 'Delete forever',
+  cancelLabel = 'Keep it',
 }: {
   title: string;
   description: string;
   onCancel: () => void;
   onConfirm: () => void;
+  confirmLabel?: string;
+  cancelLabel?: string;
 }) {
   return (
     <Modal title={title} onClose={onCancel}>
@@ -21,10 +25,10 @@ export function ConfirmDialog({
         <p>{description}</p>
         <div className="confirm-actions">
           <button type="button" className="btn btn-soft" onClick={onCancel}>
-            Keep it
+            {cancelLabel}
           </button>
           <button type="button" className="btn confirm-delete" onClick={onConfirm}>
-            Delete forever
+            {confirmLabel}
           </button>
         </div>
       </div>

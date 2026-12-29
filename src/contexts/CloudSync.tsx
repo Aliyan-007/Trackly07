@@ -1,70 +1,127 @@
-import { useEffect, useRef, useState } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { useAuth } from './AuthContext';
 import { supabase } from '../services/supabase';
 import { useTracklyStore } from '../stores/useTracklyStore';
-/** Creates a cloud workspace immediately after authenticated session restoration, then keeps it in sync. */
-export function CloudSync() {
+
+type CloudStatus = 'idle' | 'loading' | 'ready' | 'error';
+type CloudSyncValue = {
+  status: CloudStatus;
+  error: string;
+  online: boolean;
+  retry: () => void;
+};
+
+const CloudContext = createContext<CloudSyncValue | null>(null);
+
+export function useCloudSync() {
+  const value = useContext(CloudContext);
+  if (!value) throw new Error('useCloudSync must be used inside CloudSync');
+  return value;
+}
+
+/** Restores and synchronizes the private workspace without hiding recoverable errors. */
+export function CloudSync({ children }: { children: ReactNode }) {
   const { user, configured } = useAuth();
   const tasks = useTracklyStore((s) => s.tasks),
     habits = useTracklyStore((s) => s.habits),
     schedule = useTracklyStore((s) => s.schedule),
     preferences = useTracklyStore((s) => s.preferences),
     hydrate = useTracklyStore((s) => s.hydrate);
-  const [ready, setReady] = useState(false);
-  const [resumeNonce, setResumeNonce] = useState(0);
+  const [status, setStatus] = useState<CloudStatus>('idle');
+  const [error, setError] = useState('');
+  const [attempt, setAttempt] = useState(0);
+  const [online, setOnline] = useState(
+    () => typeof navigator === 'undefined' || navigator.onLine !== false,
+  );
   const remote = useRef(false);
+
+  const retry = useCallback(() => setAttempt((value) => value + 1), []);
+
   useEffect(() => {
-    const recover = () => setResumeNonce((value) => value + 1);
+    const recover = () => {
+      setOnline(true);
+      retry();
+    };
+    const goOffline = () => setOnline(false);
+    const goOnline = () => {
+      setOnline(true);
+      retry();
+    };
     window.addEventListener('trackly:resume', recover);
-    return () => window.removeEventListener('trackly:resume', recover);
-  }, []);
+    window.addEventListener('offline', goOffline);
+    window.addEventListener('online', goOnline);
+    return () => {
+      window.removeEventListener('trackly:resume', recover);
+      window.removeEventListener('offline', goOffline);
+      window.removeEventListener('online', goOnline);
+    };
+  }, [retry]);
+
   useEffect(() => {
     if (!configured || !user || !supabase) {
-      setReady(false);
+      setStatus('idle');
+      setError('');
+      remote.current = false;
       return;
     }
     let live = true;
     const client = supabase;
-    setReady(false);
+    setStatus('loading');
+    setError('');
+    remote.current = false;
+
     const bootstrap = async () => {
-      const { data, error } = await client
-        .from('trackly_workspaces')
-        .select('payload')
-        .eq('user_id', user.id)
-        .maybeSingle();
-      if (!live) return;
-      if (error) {
-        console.error('Trackly cloud restore failed:', error.message);
-        return;
-      }
-      if (data?.payload) {
-        remote.current = true;
-        hydrate(data.payload);
-        setTimeout(() => {
-          remote.current = false;
-          setReady(true);
-        }, 0);
-      } else {
-        const payload = { tasks: [], habits: [], schedule: [], preferences };
-        const { error: insertError } = await client
+      try {
+        const { data, error: restoreError } = await client
           .from('trackly_workspaces')
-          .upsert(
-            { user_id: user.id, payload, updated_at: new Date().toISOString() },
-            { onConflict: 'user_id' },
+          .select('payload')
+          .eq('user_id', user.id)
+          .maybeSingle();
+        if (!live) return;
+        if (restoreError) {
+          throw new Error(
+            'Your cloud workspace could not be loaded. Your device copy is still available.',
           );
-        if (insertError) {
-          console.error('Trackly cloud workspace creation failed:', insertError.message);
-          return;
         }
-        remote.current = true;
-        hydrate(payload);
-        setTimeout(() => {
+        if (data?.payload) {
+          remote.current = true;
+          hydrate(data.payload);
+        } else {
+          const payload = { tasks: [], habits: [], schedule: [], preferences };
+          const { error: insertError } = await client
+            .from('trackly_workspaces')
+            .upsert(
+              { user_id: user.id, payload, updated_at: new Date().toISOString() },
+              { onConflict: 'user_id' },
+            );
+          if (insertError) {
+            throw new Error(
+              'Your cloud workspace could not be created. Your device copy is still available.',
+            );
+          }
+          remote.current = true;
+          hydrate(payload);
+        }
+        setStatus('ready');
+        window.setTimeout(() => {
           remote.current = false;
-          setReady(true);
         }, 0);
+      } catch {
+        if (!live) return;
+        setStatus('error');
+        setError('We couldn’t reach your cloud workspace. Your device copy is still available.');
       }
     };
-    bootstrap();
+    void bootstrap();
+
     const channel = client
       .channel(`trackly-workspace:${user.id}`)
       .on(
@@ -76,24 +133,34 @@ export function CloudSync() {
           filter: `user_id=eq.${user.id}`,
         },
         (payload) => {
+          if (!live || !payload.new.payload) return;
           remote.current = true;
           hydrate(payload.new.payload);
-          setTimeout(() => {
+          setStatus('ready');
+          window.setTimeout(() => {
             remote.current = false;
           }, 0);
         },
       )
-      .subscribe();
+      .subscribe((channelStatus) => {
+        if (live && channelStatus === 'CHANNEL_ERROR') {
+          setError(
+            'Live updates are unavailable. Your latest saved changes are still on this device.',
+          );
+        }
+      });
+
     return () => {
       live = false;
-      client.removeChannel(channel);
+      void client.removeChannel(channel);
     };
-  }, [configured, user?.id, hydrate, resumeNonce]);
+  }, [configured, user?.id, hydrate, attempt]);
+
   useEffect(() => {
-    if (!ready || !user || !supabase || remote.current) return;
+    if (status !== 'ready' || !user || !supabase || remote.current || !online) return;
     const client = supabase;
     const timer = window.setTimeout(async () => {
-      const { error } = await client.from('trackly_workspaces').upsert(
+      const { error: saveError } = await client.from('trackly_workspaces').upsert(
         {
           user_id: user.id,
           payload: { tasks, habits, schedule, preferences },
@@ -101,9 +168,18 @@ export function CloudSync() {
         },
         { onConflict: 'user_id' },
       );
-      if (error) console.error('Trackly cloud save failed:', error.message);
+      if (saveError) {
+        setError('Your changes are saved on this device, but the cloud copy could not be updated.');
+      } else {
+        setError('');
+      }
     }, 500);
     return () => window.clearTimeout(timer);
-  }, [ready, user?.id, tasks, habits, schedule, preferences]);
-  return null;
+  }, [status, user?.id, tasks, habits, schedule, preferences, online]);
+
+  return (
+    <CloudContext.Provider value={{ status, error, online, retry }}>
+      {children}
+    </CloudContext.Provider>
+  );
 }

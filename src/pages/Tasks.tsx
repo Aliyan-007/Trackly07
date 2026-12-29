@@ -8,15 +8,14 @@ import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { Plus, Search, Trash2, PanelRight } from '../components/shared/Icons';
 import type { Priority, Task } from '../types';
 
-const priorityClass = {
+const priorityClass: Record<Priority, string> = {
   high: 'task-priority-high',
   medium: 'task-priority-medium',
   low: 'task-priority-low',
 };
 
 function TaskForm({ onClose }: { onClose: () => void }) {
-  const add = useTracklyStore((s) => s.addTask);
-
+  const add = useTracklyStore((state) => state.addTask);
   const [title, setTitle] = useState('');
   const [subject, setSubject] = useState('');
   const [due, setDue] = useState(localDate());
@@ -25,66 +24,64 @@ function TaskForm({ onClose }: { onClose: () => void }) {
   return (
     <Modal title="Add a task" onClose={onClose}>
       <form
-        onSubmit={(e) => {
-          e.preventDefault();
-
-          if (title.trim()) {
-            add({
-              title,
-              subject: subject || 'General',
-              due,
-              priority,
-              status: 'todo',
-              tags: [],
-            });
-
-            onClose();
-          }
-        }}
-        style={{
-          display: 'grid',
-          gap: 12,
+        className="stack-form"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!title.trim()) return;
+          add({
+            title: title.trim(),
+            subject: subject.trim() || 'General',
+            due,
+            priority,
+            status: 'todo',
+            tags: [],
+          });
+          onClose();
         }}
       >
-        <input
-          autoFocus
-          className="input"
-          required
-          aria-label="Task title"
-          placeholder="What needs doing?"
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-        />
-
-        <input
-          className="input"
-          aria-label="Subject or category"
-          placeholder="Subject or category"
-          value={subject}
-          onChange={(e) => setSubject(e.target.value)}
-        />
-
-        <div className="task-date-priority">
+        <label>
+          Task title
+          <input
+            autoFocus
+            className="input"
+            required
+            placeholder="What needs doing?"
+            value={title}
+            onChange={(event) => setTitle(event.target.value)}
+          />
+        </label>
+        <label>
+          Subject or category
           <input
             className="input"
-            type="date"
-            aria-label="Due date"
-            value={due}
-            onChange={(e) => setDue(e.target.value)}
+            placeholder="Subject or category"
+            value={subject}
+            onChange={(event) => setSubject(event.target.value)}
           />
-
-          <select
-            className="input"
-            aria-label="Priority"
-            value={priority}
-            onChange={(e) => setPriority(e.target.value as Priority)}
-          >
-            <option value="high">High priority</option>
-            <option value="medium">Medium priority</option>
-            <option value="low">Low priority</option>
-          </select>
+        </label>
+        <div className="form-row task-date-priority">
+          <label>
+            Due date
+            <input
+              className="input"
+              type="date"
+              value={due}
+              onChange={(event) => setDue(event.target.value)}
+            />
+          </label>
+          <label>
+            Priority
+            <select
+              className="input"
+              value={priority}
+              onChange={(event) => setPriority(event.target.value as Priority)}
+            >
+              <option value="high">High priority</option>
+              <option value="medium">Medium priority</option>
+              <option value="low">Low priority</option>
+            </select>
+          </label>
         </div>
-
         <button className="btn btn-primary" type="submit">
           Add task
         </button>
@@ -95,15 +92,24 @@ function TaskForm({ onClose }: { onClose: () => void }) {
 
 export function Tasks() {
   const { tasks, updateTask, deleteTask } = useTracklyStore();
-
-  const [q, setQ] = useState('');
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState<'all' | 'open' | 'done'>('all');
   const [add, setAdd] = useState(false);
   const [selected, setSelected] = useState<Task | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
-  const list = tasks.filter(
-    (task) => !task.archived && task.title.toLowerCase().includes(q.toLowerCase()),
-  );
+  const list = tasks.filter((task) => {
+    if (task.archived || !task.title.toLowerCase().includes(query.toLowerCase())) return false;
+    if (filter === 'done') return task.status === 'done';
+    if (filter === 'open') return task.status !== 'done';
+    return true;
+  });
+
+  const updateSelected = (patch: Partial<Task>) => {
+    if (!selected) return;
+    updateTask(selected.id, patch);
+    setSelected({ ...selected, ...patch });
+  };
 
   return (
     <Page
@@ -115,241 +121,159 @@ export function Tasks() {
             feature="tasks"
             defaultPrompt="Help me prioritize and break down my current tasks."
           />
-
           <button className="btn btn-primary" onClick={() => setAdd(true)}>
-            <Plus size={16} style={{ verticalAlign: 'middle' }} /> Add task
+            <Plus size={17} /> Add task
           </button>
         </>
       }
     >
-      <div className="card" style={{ padding: 14 }}>
-        {/* Search and Filter */}
-        <div
-          style={{
-            display: 'flex',
-            gap: 10,
-            marginBottom: 8,
-          }}
-        >
-          <div
-            style={{
-              position: 'relative',
-              flex: 1,
-            }}
-          >
-            <Search
-              size={16}
-              color="#888"
-              style={{
-                position: 'absolute',
-                left: 11,
-                top: 11,
-              }}
-            />
-
+      <div className="card task-workspace">
+        <div className="task-tools">
+          <div className="search-field">
+            <Search size={18} aria-hidden="true" />
             <input
               className="input"
               aria-label="Search tasks"
               placeholder="Search your tasks"
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              style={{
-                paddingLeft: 34,
-              }}
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
             />
           </div>
-
-          <button className="btn btn-soft">All work</button>
+          <label className="filter-field">
+            <span className="sr-only">Filter tasks</span>
+            <select
+              className="input"
+              aria-label="Filter tasks"
+              value={filter}
+              onChange={(event) => setFilter(event.target.value as typeof filter)}
+            >
+              <option value="all">All work</option>
+              <option value="open">Open tasks</option>
+              <option value="done">Completed</option>
+            </select>
+          </label>
         </div>
 
-        {/* Task Groups */}
         {(['doing', 'todo', 'done'] as const).map((status) => {
           const rows = list.filter((task) => task.status === status);
-
           return (
-            <section key={status} className="task-group" style={{ marginTop: 18 }}>
-              <h2 className="task-group-heading">
+            <section key={status} className="task-group" aria-labelledby={`task-group-${status}`}>
+              <h2 className="task-group-heading" id={`task-group-${status}`}>
                 {status === 'doing' ? 'In progress' : status === 'todo' ? 'Up next' : 'Completed'}{' '}
-                <span style={{ fontWeight: 400 }}>({rows.length})</span>
+                <span>({rows.length})</span>
               </h2>
-
               {rows.map((task) => (
                 <div key={task.id} className="task-row" data-status={task.status}>
-                  {/* Complete Button */}
                   <button
-                    aria-label={'Mark ' + task.title + ' complete'}
+                    aria-label={`${task.status === 'done' ? 'Reopen' : 'Complete'} ${task.title}`}
+                    aria-pressed={task.status === 'done'}
                     className={'task-toggle' + (task.status === 'done' ? ' completed' : '')}
                     onClick={() =>
-                      updateTask(task.id, {
-                        status: task.status === 'done' ? 'todo' : 'done',
-                      })
+                      updateTask(task.id, { status: task.status === 'done' ? 'todo' : 'done' })
                     }
                   >
                     {task.status === 'done' ? '✓' : ''}
                   </button>
-
-                  {/* Task Information */}
                   <button
                     type="button"
                     className="task-info"
-                    aria-label={'Edit task: ' + task.title}
+                    aria-label={`Edit task: ${task.title}`}
                     onClick={() => setSelected(task)}
                   >
-                    <div className="task-title">{task.title}</div>
-
-                    <div className="muted task-meta">
+                    <span className="task-title">{task.title}</span>
+                    <span className="muted task-meta">
                       {task.subject} · due {task.due}
-                    </div>
+                    </span>
                   </button>
-
-                  {/* Priority */}
-                  <span className={'pill task-priority ' + priorityClass[task.priority]}>
+                  <span className={`pill task-priority ${priorityClass[task.priority]}`}>
                     {task.priority}
                   </span>
-
-                  {/* Open Details */}
                   <button
                     onClick={() => setSelected(task)}
-                    aria-label="Open task"
+                    aria-label={`Open ${task.title}`}
                     className="task-open"
                   >
-                    <PanelRight size={17} />
+                    <PanelRight size={19} />
                   </button>
                 </div>
               ))}
-
-              {/* Empty State */}
               {!rows.length && (
-                <div
-                  className="muted"
-                  style={{
-                    padding: '12px 8px',
-                    fontSize: 13,
-                  }}
-                >
-                  Nothing here yet.
-                </div>
+                <p className="task-empty muted">
+                  {query || filter !== 'all'
+                    ? 'No tasks match this view. Try clearing the filter.'
+                    : 'Nothing here yet.'}
+                </p>
               )}
             </section>
           );
         })}
       </div>
 
-      {/* Add Task Modal */}
       {add && <TaskForm onClose={() => setAdd(false)} />}
 
-      {/* Task Details Modal */}
       {selected && (
         <Modal title="Task details" onClose={() => setSelected(null)}>
-          <div
-            style={{
-              display: 'grid',
-              gap: 15,
-            }}
-          >
-            <div
-              style={{
-                display: 'grid',
-                gap: 8,
-              }}
-            >
-              {/* Title */}
+          <div className="stack-form">
+            <label>
+              Task title
               <input
                 className="input"
-                aria-label="Task title"
                 value={selected.title}
-                onChange={(e) => {
-                  updateTask(selected.id, {
-                    title: e.target.value,
-                  });
-
-                  setSelected({
-                    ...selected,
-                    title: e.target.value,
-                  });
-                }}
+                onChange={(event) => updateSelected({ title: event.target.value })}
               />
-
-              {/* Subject */}
+            </label>
+            <label>
+              Subject or category
               <input
                 className="input"
-                aria-label="Subject or category"
                 value={selected.subject}
-                onChange={(e) => {
-                  updateTask(selected.id, {
-                    subject: e.target.value,
-                  });
-
-                  setSelected({
-                    ...selected,
-                    subject: e.target.value,
-                  });
-                }}
+                onChange={(event) => updateSelected({ subject: event.target.value })}
               />
-
-              {/* Due Date */}
-              <input
-                className="input"
-                type="date"
-                aria-label="Due date"
-                value={selected.due}
-                onChange={(e) => {
-                  updateTask(selected.id, {
-                    due: e.target.value,
-                  });
-
-                  setSelected({
-                    ...selected,
-                    due: e.target.value,
-                  });
-                }}
-              />
+            </label>
+            <div className="form-row">
+              <label>
+                Due date
+                <input
+                  className="input"
+                  type="date"
+                  value={selected.due}
+                  onChange={(event) => updateSelected({ due: event.target.value })}
+                />
+              </label>
+              <label>
+                Priority
+                <select
+                  className="input"
+                  value={selected.priority}
+                  onChange={(event) => updateSelected({ priority: event.target.value as Priority })}
+                >
+                  <option value="high">High</option>
+                  <option value="medium">Medium</option>
+                  <option value="low">Low</option>
+                </select>
+              </label>
             </div>
-
-            {/* Task Actions */}
-            <div
-              style={{
-                display: 'flex',
-                gap: 8,
-              }}
-            >
+            <div className="button-row">
               <button
                 className="btn btn-soft"
-                onClick={() => {
-                  const newStatus = selected.status === 'done' ? 'todo' : 'done';
-
-                  updateTask(selected.id, {
-                    status: newStatus,
-                  });
-
-                  setSelected({
-                    ...selected,
-                    status: newStatus,
-                  });
-                }}
+                onClick={() =>
+                  updateSelected({ status: selected.status === 'done' ? 'todo' : 'done' })
+                }
               >
                 {selected.status === 'done' ? 'Reopen task' : 'Mark complete'}
               </button>
-
               <button className="btn btn-danger" onClick={() => setConfirmDelete(true)}>
-                <Trash2
-                  size={15}
-                  style={{
-                    verticalAlign: 'middle',
-                  }}
-                />{' '}
-                Delete
+                <Trash2 size={17} /> Delete
               </button>
             </div>
           </div>
         </Modal>
       )}
 
-      {/* Delete Confirmation */}
       {confirmDelete && selected && (
         <ConfirmDialog
           title="Delete this task?"
-          description={`"${selected.title}" will be removed from your workspace. You cannot undo this action.`}
+          description={`“${selected.title}” will be removed from your workspace. You cannot undo this action.`}
           onCancel={() => setConfirmDelete(false)}
           onConfirm={() => {
             deleteTask(selected.id);

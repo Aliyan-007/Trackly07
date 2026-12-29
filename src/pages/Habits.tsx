@@ -3,6 +3,7 @@ import { ContextualAI } from '../components/shared/ContextualAI';
 import { Page } from '../layouts/AppLayout';
 import { useTracklyStore } from '../stores/useTracklyStore';
 import { Modal } from '../components/ui/Modal';
+import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import {
   Plus,
   Flame,
@@ -14,8 +15,10 @@ import {
 } from '../components/shared/Icons';
 import { localDate } from '../utils/date';
 import { quoteOfTheDay } from '../utils/quotes';
-const dates = Array.from({ length: 28 }, (_, i) =>
-  localDate(new Date(Date.now() - (27 - i) * 86400000)),
+import type { Habit } from '../types';
+
+const dates = Array.from({ length: 28 }, (_, index) =>
+  localDate(new Date(Date.now() - (27 - index) * 86400000)),
 );
 const suggestions = [
   ['Deep study', 'BookOpen', '#7c6ee6'],
@@ -24,6 +27,24 @@ const suggestions = [
   ['Drink water', 'Droplets', '#4f91d0'],
   ['Sleep on time', 'Moon', '#896ac3'],
 ] as const;
+
+const addHour = (value: string) => {
+  const [hours, minutes] = value.split(':').map(Number);
+  const total = Math.min(hours * 60 + minutes + 60, 23 * 60 + 59);
+  return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+};
+
+const currentStreak = (completed: string[]) => {
+  const values = new Set(completed);
+  const cursor = new Date();
+  let count = 0;
+  while (values.has(localDate(cursor))) {
+    count++;
+    cursor.setDate(cursor.getDate() - 1);
+  }
+  return count;
+};
+
 export function Habits() {
   const { habits, toggleHabit, addHabit, addSchedule, deleteHabit } = useTracklyStore();
   const [adding, setAdding] = useState(false);
@@ -31,12 +52,15 @@ export function Habits() {
   const [scheduleIt, setScheduleIt] = useState(false);
   const [day, setDay] = useState(1);
   const [start, setStart] = useState('18:00');
-  const today = localDate(),
-    quote = quoteOfTheDay();
+  const [deleting, setDeleting] = useState<Pick<Habit, 'id' | 'name'> | null>(null);
+  const today = localDate();
+  const quote = quoteOfTheDay();
+
   const addSuggestion = (habit: string, color: string) => {
-    if (!habits.some((h) => h.name === habit))
+    if (!habits.some((item) => item.name === habit))
       addHabit({ name: habit, icon: 'BookOpen', color, target: 5 });
   };
+
   return (
     <Page
       title="Habits"
@@ -48,20 +72,17 @@ export function Habits() {
             defaultPrompt="Suggest a realistic habit plan for this week."
           />
           <button className="btn btn-primary" onClick={() => setAdding(true)}>
-            <Plus size={16} style={{ verticalAlign: 'middle' }} /> New habit
+            <Plus size={17} /> New habit
           </button>
         </>
       }
     >
-      <section className="card quote-card" style={{ padding: 21, marginBottom: 18 }}>
+      <section className="card quote-card">
         <span className="eyebrow">TODAY’S WORD</span>
-        <div className="serif" style={{ fontSize: 21, marginTop: 8 }}>
-          “{quote[0]}”
-        </div>
-        <div className="muted" style={{ fontSize: 12, marginTop: 5 }}>
-          — {quote[1]}
-        </div>
+        <blockquote className="serif">“{quote[0]}”</blockquote>
+        <div className="muted tiny">— {quote[1]}</div>
       </section>
+
       <section className="starter-habits">
         <div>
           <span className="eyebrow">START SIMPLY</span>
@@ -80,103 +101,94 @@ export function Habits() {
                   : icon === 'Moon'
                     ? Moon
                     : BookOpen;
+            const exists = habits.some((item) => item.name === label);
             return (
               <button
                 key={label}
-                disabled={habits.some((h) => h.name === label)}
+                disabled={exists}
                 onClick={() => addSuggestion(label, color)}
                 className="suggestion"
               >
-                <span style={{ background: color }}>
-                  <Icon size={15} />
+                <span className="suggestion-icon" style={{ background: color }}>
+                  <Icon size={16} />
                 </span>
-                {label}
-                <Plus size={15} />
+                <span>{label}</span>
+                {exists ? <small>Added</small> : <Plus size={17} />}
               </button>
             );
           })}
         </div>
       </section>
-      <div
-        style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 14 }}
-        className="grid-collapse"
-      >
-        {habits.map((h) => {
-          const completed = h.completed.includes(today),
-            percent = Math.round(
-              (h.completed.filter((x) => dates.includes(x)).length / dates.length) * 100,
-            );
+
+      <div className="habit-grid">
+        {habits.map((habit) => {
+          const completed = habit.completed.includes(today);
+          const percent = Math.round(
+            (habit.completed.filter((date) => dates.includes(date)).length / dates.length) * 100,
+          );
+          const streak = currentStreak(habit.completed);
           return (
-            <article className="card habit-card" key={h.id} style={{ padding: 20 }}>
-              <div
-                style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'start' }}
-              >
+            <article className="card habit-card" key={habit.id}>
+              <div className="habit-card-heading">
                 <div>
-                  <div
-                    style={{
-                      height: 10,
-                      width: 10,
-                      borderRadius: 10,
-                      background: h.color,
-                      marginBottom: 12,
-                    }}
+                  <span
+                    className="habit-color"
+                    style={{ background: habit.color }}
+                    aria-hidden="true"
                   />
-                  <h2 style={{ fontSize: 15, margin: 0 }}>{h.name}</h2>
-                  <p className="muted" style={{ fontSize: 12, margin: '4px 0' }}>
-                    This month · {percent}% complete
-                  </p>
+                  <h2>{habit.name}</h2>
+                  <p className="muted">This month · {percent}% complete</p>
                 </div>
-                <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                <div className="habit-card-actions">
                   <button
-                    aria-label={'Delete ' + h.name}
-                    onClick={() => {
-                      if (confirm('Delete this habit?')) deleteHabit(h.id);
-                    }}
-                    style={{ border: 0, background: 'transparent', color: '#b45242' }}
+                    aria-label={`Delete ${habit.name}`}
+                    className="icon-button danger"
+                    onClick={() => setDeleting({ id: habit.id, name: habit.name })}
                   >
-                    <Trash2 size={15} />
+                    <Trash2 size={18} />
                   </button>
-                  <div style={{ fontSize: 12, fontWeight: 700, color: '#d17b45' }}>
-                    <Flame size={14} fill="#d17b45" style={{ verticalAlign: 'middle' }} /> 4
-                  </div>
+                  <span className="habit-streak" aria-label={`${streak} day streak`}>
+                    <Flame size={16} fill="currentColor" /> {streak}
+                  </span>
                 </div>
               </div>
               <div
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(7,1fr)',
-                  gap: 5,
-                  margin: '23px 0 20px',
-                }}
+                className="progress-track"
+                role="progressbar"
+                aria-label={`${habit.name} monthly progress`}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={percent}
               >
-                {dates.map((d) => {
-                  const complete = h.completed.includes(d);
-                  const day = new Date(`${d}T00:00:00`).getDate();
+                <span style={{ width: `${percent}%`, background: habit.color }} />
+              </div>
+              <div className="habit-days" aria-label={`Recent days for ${habit.name}`}>
+                {dates.map((date) => {
+                  const complete = habit.completed.includes(date);
+                  const dayNumber = new Date(`${date}T00:00:00`).getDate();
                   return (
                     <button
-                      key={d}
-                      onClick={() => toggleHabit(h.id, d)}
-                      aria-label={`${h.name} ${d}`}
-                      title={d}
+                      key={date}
+                      onClick={() => toggleHabit(habit.id, date)}
+                      aria-label={`${habit.name} on ${date}${complete ? ', completed' : ''}`}
+                      aria-pressed={complete}
+                      title={date}
                       className="habit-day"
                       style={{
-                        aspectRatio: '1',
-                        border: 0,
-                        borderRadius: 5,
-                        background: complete ? h.color : '#eeeeea',
-                        opacity: complete ? 1 : 0.9,
-                        color: complete ? '#fff' : '#777',
+                        borderColor: complete ? habit.color : undefined,
+                        background: complete ? habit.color : undefined,
+                        color: complete ? '#fff' : undefined,
                       }}
                     >
-                      {day}
+                      {dayNumber}
                     </button>
                   );
                 })}
               </div>
               <button
-                onClick={() => toggleHabit(h.id)}
+                onClick={() => toggleHabit(habit.id)}
                 className={'btn ' + (completed ? 'btn-soft' : 'btn-primary')}
-                style={{ width: '100%' }}
+                aria-pressed={completed}
               >
                 {completed ? 'Completed today' : 'Complete today'}
               </button>
@@ -184,64 +196,103 @@ export function Habits() {
           );
         })}
       </div>
+      {!habits.length && (
+        <div className="card empty-workspace">
+          <h2 className="serif">Start with one realistic routine.</h2>
+          <p className="muted">Choose a suggestion above or create your own habit.</p>
+        </div>
+      )}
+
       {adding && (
         <Modal title="A new small promise" onClose={() => setAdding(false)}>
           <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (name) {
-                const id = addHabit({ name, icon: 'BookOpen', color: '#7c6ee6', target: 5 });
-                if (scheduleIt)
-                  addSchedule({
-                    title: name,
-                    day,
-                    start,
-                    end: String(Number(start.slice(0, 2)) + 1).padStart(2, '0') + start.slice(2),
-                    kind: 'study',
-                    color: '#7c6ee6',
-                    location: 'Habit session',
-                    linkedHabitId: id,
-                  } as never);
-                setAdding(false);
-              }
+            className="stack-form"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (!name.trim()) return;
+              const id = addHabit({
+                name: name.trim(),
+                icon: 'BookOpen',
+                color: '#7c6ee6',
+                target: 5,
+              });
+              if (scheduleIt)
+                addSchedule({
+                  title: name.trim(),
+                  day,
+                  start,
+                  end: addHour(start),
+                  kind: 'study',
+                  color: '#7c6ee6',
+                  location: 'Habit session',
+                  linkedHabitId: id,
+                } as never);
+              setAdding(false);
+              setName('');
+              setScheduleIt(false);
             }}
-            style={{ display: 'grid', gap: 12 }}
           >
-            <input
-              className="input"
-              autoFocus
-              placeholder="e.g. Review notes"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-            />
-            <label style={{ fontSize: 13 }}>
+            <label>
+              Habit name
+              <input
+                className="input"
+                autoFocus
+                required
+                placeholder="e.g. Review notes"
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+              />
+            </label>
+            <label className="checkbox-label">
               <input
                 type="checkbox"
                 checked={scheduleIt}
-                onChange={(e) => setScheduleIt(e.target.checked)}
-              />{' '}
+                onChange={(event) => setScheduleIt(event.target.checked)}
+              />
               Schedule this habit in timetable
             </label>
             {scheduleIt && (
-              <div style={{ display: 'flex', gap: 8 }}>
-                <select className="input" value={day} onChange={(e) => setDay(+e.target.value)}>
-                  {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((x, i) => (
-                    <option key={x} value={i}>
-                      {x}
-                    </option>
-                  ))}
-                </select>
-                <input
-                  className="input"
-                  type="time"
-                  value={start}
-                  onChange={(e) => setStart(e.target.value)}
-                />
+              <div className="form-row">
+                <label>
+                  Day
+                  <select
+                    className="input"
+                    value={day}
+                    onChange={(event) => setDay(+event.target.value)}
+                  >
+                    {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((label, index) => (
+                      <option key={label} value={index}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Start time
+                  <input
+                    className="input"
+                    type="time"
+                    value={start}
+                    onChange={(event) => setStart(event.target.value)}
+                  />
+                </label>
               </div>
             )}
             <button className="btn btn-primary">Create habit</button>
           </form>
         </Modal>
+      )}
+
+      {deleting && (
+        <ConfirmDialog
+          title={`Delete ${deleting.name}?`}
+          description="This habit and its check-in history will be removed from this workspace."
+          onCancel={() => setDeleting(null)}
+          onConfirm={() => {
+            deleteHabit(deleting.id);
+            setDeleting(null);
+          }}
+        />
       )}
     </Page>
   );

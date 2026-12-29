@@ -3,209 +3,181 @@ import { useState } from 'react';
 import { Page } from '../layouts/AppLayout';
 import { useTracklyStore } from '../stores/useTracklyStore';
 import { useAuth } from '../contexts/AuthContext';
+import { useCloudSync } from '../contexts/CloudSync';
 import { Modal } from '../components/ui/Modal';
+import { ConfirmDialog } from '../components/ui/ConfirmDialog';
+import { ProfileSkeleton } from '../components/shared/Feedback';
 import { Download, LogOut } from '../components/shared/Icons';
 import { downloadBlob } from '../services/download';
 
 export function Settings() {
   const { preferences, setPreferences, tasks, habits, schedule, reset } = useTracklyStore();
-
-  const { user, updateProfile, signOut } = useAuth();
-
+  const { user, updateProfile, signOut, configured } = useAuth();
+  const { status } = useCloudSync();
   const [editing, setEditing] = useState(false);
-
   const [name, setName] = useState(
     user?.user_metadata?.full_name || user?.email?.split('@')[0] || '',
   );
-
   const [notice, setNotice] = useState('');
+  const [noticeError, setNoticeError] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [confirmReset, setConfirmReset] = useState(false);
+
+  const showNotice = (value: string, error = false) => {
+    setNotice(value);
+    setNoticeError(error);
+  };
 
   const exportData = async () => {
     if (exporting) return;
     setExporting(true);
-    setNotice('');
+    showNotice('');
     try {
       const data = { tasks, habits, schedule, preferences };
       const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-      setNotice(await downloadBlob(blob, 'trackly-backup.json', 'application/json'));
+      showNotice(await downloadBlob(blob, 'trackly-backup.json', 'application/json'));
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : 'Backup could not be exported.');
+      showNotice(error instanceof Error ? error.message : 'Backup could not be exported.', true);
     } finally {
       setExporting(false);
     }
   };
 
-  const save = async (e: React.FormEvent) => {
-    e.preventDefault();
-
-    const message = await updateProfile(name);
-
-    if (message) {
-      setNotice(message);
-    } else {
+  const save = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (saving || !name.trim()) return;
+    setSaving(true);
+    showNotice('');
+    const message = await updateProfile(name.trim());
+    if (message) showNotice(message, true);
+    else {
       setEditing(false);
-      setNotice('Profile updated.');
+      showNotice('Profile updated.');
     }
+    setSaving(false);
   };
 
   return (
     <Page title="Settings" eyebrow="Make Trackly yours">
-      <div className="settings-stack">
-        {/* Profile */}
-        <section className="card" style={{ padding: 21 }}>
-          <h2 style={{ fontSize: 15, marginTop: 0 }}>Profile</h2>
-
-          <p className="muted" style={{ fontSize: 13 }}>
-            {user?.email || 'You are viewing the local demo workspace.'}
-          </p>
-
-          <button className="btn btn-soft" onClick={() => setEditing(true)}>
-            Edit profile
-          </button>
-
-          {notice && (
-            <p className="muted form-status" role="status" style={{ fontSize: 12 }}>
-              {notice}
-            </p>
-          )}
-        </section>
-
-        {/* Appearance */}
-        <section className="card" style={{ padding: 21 }}>
-          <h2 style={{ fontSize: 15, marginTop: 0 }}>Appearance</h2>
-
-          <p className="muted" style={{ fontSize: 13 }}>
-            Choose the feel that helps you focus.
-          </p>
-
-          <div className="theme-options">
-            {themes.map((theme) => (
-              <button
-                key={theme.id}
-                title={theme.description}
-                className={'btn ' + (preferences.theme === theme.id ? 'btn-primary' : 'btn-soft')}
-                onClick={() =>
-                  setPreferences({
-                    theme: theme.id as AppTheme,
-                  })
-                }
+      {configured && user && status === 'loading' ? (
+        <ProfileSkeleton />
+      ) : (
+        <div className="settings-stack">
+          <section className="card settings-section">
+            <h2>Profile</h2>
+            <p className="muted">{user?.email || 'You are viewing the local demo workspace.'}</p>
+            <button className="btn btn-soft" onClick={() => setEditing(true)} disabled={!user}>
+              Edit profile
+            </button>
+            {notice && (
+              <p
+                className="form-status"
+                data-tone={noticeError ? 'error' : 'success'}
+                role={noticeError ? 'alert' : 'status'}
               >
-                {theme.icon} {theme.label}
+                {notice}
+              </p>
+            )}
+          </section>
+
+          <section className="card settings-section">
+            <h2>Appearance</h2>
+            <p className="muted">Choose the feel that helps you focus.</p>
+            <div className="theme-options">
+              {themes.map((theme) => (
+                <button
+                  key={theme.id}
+                  title={theme.description}
+                  aria-pressed={preferences.theme === theme.id}
+                  className={'btn ' + (preferences.theme === theme.id ? 'btn-primary' : 'btn-soft')}
+                  onClick={() => setPreferences({ theme: theme.id as AppTheme })}
+                >
+                  <span aria-hidden="true">{theme.icon}</span> {theme.label}
+                </button>
+              ))}
+            </div>
+          </section>
+
+          <section className="card settings-section">
+            <h2>Gentle reminders</h2>
+            <p className="muted">Choose which reminders you want to keep.</p>
+            <div className="reminder-list">
+              {Object.entries(preferences.reminders).map(([key, value]) => (
+                <label className="checkbox-label reminder-row" key={key}>
+                  <span>{key.replace(/([A-Z])/g, ' $1')}</span>
+                  <input
+                    type="checkbox"
+                    checked={value}
+                    onChange={(event) =>
+                      setPreferences({
+                        reminders: { ...preferences.reminders, [key]: event.target.checked },
+                      })
+                    }
+                  />
+                </label>
+              ))}
+            </div>
+          </section>
+
+          <section className="card settings-section">
+            <h2>Your data</h2>
+            <p className="muted">
+              Your workspace is saved securely in this browser and syncs when signed in.
+            </p>
+            <div className="data-actions">
+              <button
+                className="btn btn-soft"
+                disabled={exporting}
+                onClick={() => void exportData()}
+              >
+                <Download size={17} />
+                {exporting ? 'Preparing backup…' : 'Export backup'}
               </button>
-            ))}
-          </div>
-        </section>
+              <button className="btn btn-danger-soft" onClick={() => setConfirmReset(true)}>
+                Restore sample data
+              </button>
+              <button className="btn btn-danger-soft" onClick={() => void signOut()}>
+                <LogOut size={17} /> Log out
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
 
-        {/* Gentle Reminders */}
-        <section className="card" style={{ padding: 21 }}>
-          <h2 style={{ fontSize: 15, marginTop: 0 }}>Gentle reminders</h2>
-
-          {Object.entries(preferences.reminders).map(([key, value]) => (
-            <label
-              key={key}
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                padding: '12px 0',
-                borderTop: '1px solid #eee',
-                fontSize: 14,
-                textTransform: 'capitalize',
-              }}
-            >
-              {key.replace(/([A-Z])/g, ' $1')}
-
-              <input
-                type="checkbox"
-                checked={value}
-                onChange={(e) =>
-                  setPreferences({
-                    reminders: {
-                      ...preferences.reminders,
-                      [key]: e.target.checked,
-                    },
-                  })
-                }
-              />
-            </label>
-          ))}
-        </section>
-
-        {/* Your Data */}
-        <section className="card" style={{ padding: 21 }}>
-          <h2 style={{ fontSize: 15, marginTop: 0 }}>Your data</h2>
-
-          <p className="muted" style={{ fontSize: 13 }}>
-            Your workspace is saved securely in this browser and syncs when signed in.
-          </p>
-
-          <div className="data-actions">
-            {/* Export Backup */}
-            <button className="btn btn-soft" disabled={exporting} onClick={() => void exportData()}>
-              <Download size={15} style={{ verticalAlign: 'middle' }} />
-              {exporting ? 'Preparing backup…' : 'Export backup'}
-            </button>
-
-            {/* Restore Sample Data */}
-            <button
-              className="btn"
-              style={{
-                background: '#f9eeee',
-                color: '#a84c42',
-              }}
-              onClick={() => {
-                if (confirm('Restore Trackly’s sample workspace?')) {
-                  reset();
-                }
-              }}
-            >
-              Restore sample data
-            </button>
-
-            {/* Log Out */}
-            <button
-              className="btn"
-              style={{
-                background: '#f9eeee',
-                color: '#a84c42',
-              }}
-              onClick={() => signOut()}
-            >
-              <LogOut size={15} style={{ verticalAlign: 'middle' }} /> Log out
-            </button>
-          </div>
-        </section>
-      </div>
-
-      {/* Edit Profile Modal */}
       {editing && (
         <Modal title="Edit profile" onClose={() => setEditing(false)}>
-          <form
-            onSubmit={save}
-            style={{
-              display: 'grid',
-              gap: 12,
-            }}
-          >
-            <label
-              style={{
-                fontSize: 13,
-                fontWeight: 600,
-              }}
-            >
+          <form className="stack-form" onSubmit={save}>
+            <label>
               Name
               <input
                 className="input"
                 value={name}
-                onChange={(e) => setName(e.target.value)}
+                onChange={(event) => setName(event.target.value)}
                 required
-                style={{ marginTop: 6 }}
+                autoComplete="name"
               />
             </label>
-
-            <button className="btn btn-primary">Save changes</button>
+            <button className="btn btn-primary" disabled={saving || !name.trim()}>
+              {saving ? 'Saving…' : 'Save changes'}
+            </button>
           </form>
         </Modal>
+      )}
+
+      {confirmReset && (
+        <ConfirmDialog
+          title="Restore the sample workspace?"
+          description="This replaces your current tasks, habits, and timetable with Trackly’s sample data. Export a backup first if you want to keep them."
+          confirmLabel="Restore sample data"
+          cancelLabel="Cancel"
+          onCancel={() => setConfirmReset(false)}
+          onConfirm={() => {
+            reset();
+            setConfirmReset(false);
+            showNotice('Sample workspace restored.');
+          }}
+        />
       )}
     </Page>
   );

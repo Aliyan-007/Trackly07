@@ -2,11 +2,15 @@ import { useMemo, useRef, useState } from 'react';
 import { Page } from '../layouts/AppLayout';
 import { useTracklyStore } from '../stores/useTracklyStore';
 import { Modal } from '../components/ui/Modal';
+import { ConfirmDialog } from '../components/ui/ConfirmDialog';
+import { TimetableSkeleton } from '../components/shared/Feedback';
+import { useCloudSync } from '../contexts/CloudSync';
 import { Plus, ChevronLeft, ChevronRight, Trash2 } from '../components/shared/Icons';
 import { AISchedule } from '../components/timetable/AISchedule';
 import type { ScheduleItem } from '../types';
 import { localDate } from '../utils/date';
 import { useMediaQuery } from '../hooks/useMediaQuery';
+import { COMPACT_CALENDAR_MAX_WIDTH } from '../utils/responsive';
 
 const names = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
@@ -57,9 +61,10 @@ const getEventDate = (item: ScheduleItem, referenceDate: Date) => {
 
 export function Timetable() {
   const { schedule, tasks, addSchedule, updateSchedule, deleteSchedule } = useTracklyStore();
+  const { status: cloudStatus } = useCloudSync();
 
   const [view, setView] = useState<View>('week');
-  const compact = useMediaQuery('(max-width: 760px)');
+  const compact = useMediaQuery(`(max-width: ${COMPACT_CALENDAR_MAX_WIDTH}px)`);
   const [cursor, setCursor] = useState(new Date());
   const [add, setAdd] = useState(false);
   const [ai, setAi] = useState(false);
@@ -202,7 +207,10 @@ export function Timetable() {
         ))}
       </div>
 
+      {cloudStatus === 'loading' && <TimetableSkeleton />}
+
       {view === 'week' &&
+        cloudStatus !== 'loading' &&
         (compact ? (
           <MobileWeek
             dates={week}
@@ -222,7 +230,7 @@ export function Timetable() {
           />
         ))}
 
-      {view === 'day' && (
+      {view === 'day' && cloudStatus !== 'loading' && (
         <DayView
           date={cursor}
           events={visible(cursor)}
@@ -230,7 +238,7 @@ export function Timetable() {
         />
       )}
 
-      {view === 'month' && (
+      {view === 'month' && cloudStatus !== 'loading' && (
         <MonthView
           days={calendarDays}
           cursor={cursor}
@@ -243,7 +251,7 @@ export function Timetable() {
         />
       )}
 
-      {view === 'agenda' && <Agenda start={cursor} events={visible} />}
+      {view === 'agenda' && cloudStatus !== 'loading' && <Agenda start={cursor} events={visible} />}
 
       {ai && <AISchedule onClose={() => setAi(false)} />}
 
@@ -255,9 +263,10 @@ export function Timetable() {
             setSelected(null);
           }}
         >
-          <div style={{ display: 'grid', gap: 12 }}>
+          <div className="stack-form">
             <input
               className="input"
+              aria-label="Session title"
               value={selected.title}
               onChange={(event) =>
                 setSelected({
@@ -270,6 +279,7 @@ export function Timetable() {
             <input
               className="input"
               type="date"
+              aria-label="Session date"
               value={selected.date || localDate(addDays(weekStart(cursor), selected.day))}
               onChange={(event) => {
                 const value = event.target.value;
@@ -286,15 +296,11 @@ export function Timetable() {
               }}
             />
 
-            <div
-              style={{
-                display: 'flex',
-                gap: 8,
-              }}
-            >
+            <div className="form-row">
               <input
                 className="input"
                 type="time"
+                aria-label="Session start time"
                 value={selected.start}
                 onChange={(event) =>
                   setSelected({
@@ -307,6 +313,7 @@ export function Timetable() {
               <input
                 className="input"
                 type="time"
+                aria-label="Session end time"
                 value={selected.end}
                 onChange={(event) =>
                   setSelected({
@@ -317,13 +324,7 @@ export function Timetable() {
               />
             </div>
 
-            <div
-              style={{
-                display: 'flex',
-                gap: 8,
-                flexWrap: 'wrap',
-              }}
-            >
+            <div className="button-row">
               <button
                 className="btn btn-primary"
                 onClick={() => {
@@ -339,53 +340,28 @@ export function Timetable() {
               </button>
 
               <button className="btn btn-danger" onClick={() => setConfirmDelete(true)}>
-                <Trash2
-                  size={15}
-                  style={{
-                    verticalAlign: 'middle',
-                  }}
-                />{' '}
-                Delete
+                <Trash2 size={17} /> Delete
               </button>
             </div>
-
-            {confirmDelete && (
-              <div
-                style={{
-                  display: 'grid',
-                  gap: 8,
-                  padding: 12,
-                  border: '1px solid var(--border)',
-                  borderRadius: 10,
-                }}
-              >
-                <strong>Delete this calendar session?</strong>
-
-                <span className="muted">This action cannot be undone.</span>
-
-                <div
-                  style={{
-                    display: 'flex',
-                    gap: 8,
-                  }}
-                >
-                  <button className="btn btn-danger" onClick={handleDelete}>
-                    Yes, delete
-                  </button>
-
-                  <button className="btn btn-soft" onClick={() => setConfirmDelete(false)}>
-                    Cancel
-                  </button>
-                </div>
-              </div>
-            )}
           </div>
         </Modal>
+      )}
+
+      {confirmDelete && selected && (
+        <ConfirmDialog
+          title="Delete this calendar session?"
+          description={`“${selected.title}” will be removed from your timetable. This action cannot be undone.`}
+          confirmLabel="Yes, delete"
+          cancelLabel="Cancel"
+          onCancel={() => setConfirmDelete(false)}
+          onConfirm={handleDelete}
+        />
       )}
 
       {add && (
         <Modal title="Add to calendar" onClose={() => setAdd(false)}>
           <form
+            className="stack-form"
             onSubmit={(event) => {
               event.preventDefault();
 
@@ -411,14 +387,11 @@ export function Timetable() {
               resetAddForm();
               setAdd(false);
             }}
-            style={{
-              display: 'grid',
-              gap: 12,
-            }}
           >
             <input
               autoFocus
               className="input"
+              aria-label="Session title"
               placeholder="Class, study session, or event"
               value={title}
               onChange={(event) => setTitle(event.target.value)}
@@ -427,19 +400,16 @@ export function Timetable() {
             <input
               className="input"
               type="date"
+              aria-label="Session date"
               value={date}
               onChange={(event) => setDate(event.target.value)}
             />
 
-            <div
-              style={{
-                display: 'flex',
-                gap: 10,
-              }}
-            >
+            <div className="form-row">
               <input
                 className="input"
                 type="time"
+                aria-label="Start time"
                 value={start}
                 onChange={(event) => setStart(event.target.value)}
               />
@@ -447,6 +417,7 @@ export function Timetable() {
               <input
                 className="input"
                 type="time"
+                aria-label="End time"
                 value={end}
                 onChange={(event) => setEnd(event.target.value)}
               />
@@ -556,12 +527,7 @@ function WeekGrid({
 
   return (
     <div className="card timetable-card">
-      <div
-        className="timetable-grid"
-        style={{
-          minHeight: `${24 * HOUR_HEIGHT + 50}px`,
-        }}
-      >
+      <div className="timetable-grid">
         <div className="timetable-head">
           <div />
 
@@ -577,15 +543,7 @@ function WeekGrid({
           ))}
         </div>
 
-        <div
-          className="timetable-body"
-          style={{
-            height: `${24 * HOUR_HEIGHT}px`,
-            minHeight: `${24 * HOUR_HEIGHT}px`,
-            overflowY: 'auto',
-            overflowX: 'hidden',
-          }}
-        >
+        <div className="timetable-body">
           <div className="timetable-hours" aria-hidden="true">
             {Array.from({ length: 24 }, (_, hour) => (
               <span
@@ -600,13 +558,7 @@ function WeekGrid({
             ))}
           </div>
 
-          <div
-            className="timetable-events"
-            style={{
-              position: 'relative',
-              height: `${24 * HOUR_HEIGHT}px`,
-            }}
-          >
+          <div className="timetable-events">
             {Array.from({ length: 25 }, (_, hour) => (
               <div
                 key={`line-${hour}`}
@@ -864,12 +816,7 @@ function DayView({
 }) {
   return (
     <section className="card day-view">
-      <div
-        style={{
-          maxHeight: '70vh',
-          overflowY: 'auto',
-        }}
-      >
+      <div className="day-scroll">
         {Array.from({ length: 24 }, (_, hour) => (
           <div className="day-hour" key={hour}>
             <span>{String(hour).padStart(2, '0')}:00</span>

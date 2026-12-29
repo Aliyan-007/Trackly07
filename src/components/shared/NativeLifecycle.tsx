@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'wouter';
 import { getAccessToken } from '../../services/authToken';
 import { isAndroidPlatform, isNativePlatform } from '../../services/platform';
+import { useAuth } from '../../contexts/AuthContext';
 
 /** Native lifecycle, system UI, keyboard, back navigation, and reconnect handling. */
 export function NativeLifecycle() {
@@ -15,11 +16,18 @@ export function NativeLifecycle() {
   const locationRef = useRef(location);
   const navigateRef = useRef(navigate);
   const [networkNotice, setNetworkNotice] = useState('');
+  const { loading, sessionError } = useAuth();
 
   useEffect(() => {
     locationRef.current = location;
     navigateRef.current = navigate;
   }, [location, navigate]);
+
+  // The native splash remains visible until real session initialization settles.
+  useEffect(() => {
+    if (!isAndroidPlatform() || loading) return;
+    void SplashScreen.hide().catch(() => undefined);
+  }, [loading, sessionError]);
 
   useEffect(() => {
     if (!isNativePlatform()) return;
@@ -31,7 +39,7 @@ export function NativeLifecycle() {
       try {
         await getAccessToken();
       } catch {
-        // Supabase will surface an expired session through its auth state listener.
+        // Supabase's auth state listener will surface an invalid session.
       }
       window.dispatchEvent(new Event('trackly:resume'));
     };
@@ -42,14 +50,13 @@ export function NativeLifecycle() {
         if (disposed) await handle.remove();
         else handles.push(handle);
       } catch {
-        // A missing optional native capability must not disable the web app.
+        // Optional native capabilities must not disable the web app.
       }
     };
 
     if (isAndroidPlatform()) {
       void StatusBar.setStyle({ style: Style.Dark }).catch(() => undefined);
       void StatusBar.setBackgroundColor({ color: '#fbfbfa' }).catch(() => undefined);
-      void SplashScreen.hide().catch(() => undefined);
     }
 
     const revealActiveField = () => {
@@ -59,8 +66,9 @@ export function NativeLifecycle() {
         active instanceof HTMLElement &&
         ['INPUT', 'TEXTAREA', 'SELECT'].includes(active.tagName)
       ) {
+        const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         window.setTimeout(
-          () => active.scrollIntoView({ block: 'center', behavior: 'smooth' }),
+          () => active.scrollIntoView({ block: 'center', behavior: reduced ? 'auto' : 'smooth' }),
           180,
         );
       }

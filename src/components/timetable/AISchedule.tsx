@@ -2,6 +2,8 @@ import { requestAI } from '../../services/ai';
 import { useState } from 'react';
 import { Modal } from '../ui/Modal';
 import { useTracklyStore } from '../../stores/useTracklyStore';
+import { RefreshCw } from '../shared/Icons';
+
 type Change = {
   title: string;
   day: number;
@@ -10,67 +12,89 @@ type Change = {
   kind: 'study' | 'class' | 'event';
   color: string;
 };
+
 export function AISchedule({ onClose }: { onClose: () => void }) {
   const { schedule, tasks, addSchedule } = useTracklyStore();
   const [prompt, setPrompt] = useState(
-      'Find two realistic study sessions for my highest-priority work this week.',
-    ),
-    [status, setStatus] = useState(''),
-    [changes, setChanges] = useState<Change[]>([]);
-  const ask = async (e: React.FormEvent) => {
-    e.preventDefault();
+    'Find two realistic study sessions for my highest-priority work this week.',
+  );
+  const [status, setStatus] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [changes, setChanges] = useState<Change[]>([]);
+
+  const ask = async () => {
+    if (!prompt.trim() || busy) return;
+    setBusy(true);
     setStatus('Thinking through your week…');
+    setError('');
     setChanges([]);
     try {
       const data = await requestAI({
         mode: 'timetable',
-        messages: [{ role: 'user', content: prompt }],
-        context: { schedule, tasks: tasks.filter((t) => t.status !== 'done') },
+        messages: [{ role: 'user', content: prompt.trim() }],
+        context: { schedule, tasks: tasks.filter((task) => task.status !== 'done') },
       });
       const parsed = JSON.parse(data.message);
       setChanges(Array.isArray(parsed.changes) ? parsed.changes : []);
       setStatus(parsed.message || 'Here is a plan that fits around your week.');
-    } catch (error) {
-      setStatus(
-        error instanceof Error ? error.message : 'Could not generate a timetable suggestion.',
+    } catch (cause) {
+      setError(
+        cause instanceof Error ? cause.message : 'Could not generate a timetable suggestion.',
       );
+      setStatus('');
+    } finally {
+      setBusy(false);
     }
   };
   const apply = () => {
-    changes.forEach((x) => addSchedule(x));
+    changes.forEach((change) => addSchedule(change));
     onClose();
   };
   return (
     <Modal title="Ask AI to shape your week" onClose={onClose}>
-      <form onSubmit={ask} style={{ display: 'grid', gap: 12 }}>
-        <label style={{ fontSize: 13, fontWeight: 600 }}>
+      <form
+        className="stack-form"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void ask();
+        }}
+      >
+        <label>
           What should change?
           <textarea
             className="input"
-            rows={3}
+            rows={4}
             value={prompt}
-            onChange={(e) => setPrompt(e.target.value)}
-            style={{ marginTop: 6, resize: 'vertical' }}
+            onChange={(event) => setPrompt(event.target.value)}
           />
         </label>
-        <button className="btn btn-primary">Generate a plan</button>
+        <button className="btn btn-primary" disabled={busy || !prompt.trim()}>
+          {busy ? 'Thinking…' : 'Generate a plan'}
+        </button>
       </form>
       {status && (
-        <p className="muted" style={{ fontSize: 13, lineHeight: 1.5 }}>
+        <p className="muted form-status" role="status">
           {status}
         </p>
       )}
+      {error && (
+        <div className="inline-error" role="alert">
+          <span>{error}</span>
+          <button type="button" className="btn btn-soft" onClick={() => void ask()} disabled={busy}>
+            <RefreshCw size={16} /> Retry
+          </button>
+        </div>
+      )}
       {changes.length > 0 && (
-        <div style={{ display: 'grid', gap: 7 }}>
-          {changes.map((x, i) => (
-            <div
-              key={i}
-              style={{ padding: 10, borderRadius: 9, background: '#f2f2ef', fontSize: 13 }}
-            >
-              <b>{x.title}</b>
-              <br />
+        <div className="ai-suggestions">
+          {changes.map((change, index) => (
+            <div className="ai-suggestion" key={`${change.title}-${index}`}>
+              <b>{change.title}</b>
               <span className="muted">
-                Day {x.day} · {x.start}–{x.end}
+                {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][change.day] ||
+                  `Day ${change.day}`}{' '}
+                · {change.start}–{change.end}
               </span>
             </div>
           ))}

@@ -99,6 +99,11 @@ export async function downloadStudyMaterial(material: StudyMaterial): Promise<st
   return downloadBlob(await materialBlob(material), material.name, material.mimeType);
 }
 
+export async function deleteStudyMaterial(material: StudyMaterial): Promise<void> {
+  const { error } = await client().storage.from(BUCKET).remove([material.path]);
+  if (error) throw new Error('The private file could not be deleted. Please try again.');
+}
+
 export async function shareStudyMaterial(material: StudyMaterial): Promise<string> {
   if (isNativePlatform()) return downloadStudyMaterial(material);
 

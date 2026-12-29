@@ -2,35 +2,49 @@ import { useEffect, useState } from 'react';
 import { ContextualAI } from '../components/shared/ContextualAI';
 import { Page } from '../layouts/AppLayout';
 import { Plus, Trash2 } from '../components/shared/Icons';
+import { ConfirmDialog } from '../components/ui/ConfirmDialog';
+
 type Note = { id: string; title: string; content: string; updatedAt: string };
 const key = 'trackly-notes';
 const safeNotes = () => {
   try {
-    const x = JSON.parse(localStorage.getItem(key) || '[]');
-    return Array.isArray(x) ? x : [];
+    const value = JSON.parse(localStorage.getItem(key) || '[]');
+    return Array.isArray(value) ? (value as Note[]) : [];
   } catch {
     return [];
   }
 };
+
 export function Notes() {
-  const [notes, setNotes] = useState<Note[]>(safeNotes),
-    [active, setActive] = useState('');
-  const note = notes.find((n) => n.id === active);
+  const [notes, setNotes] = useState<Note[]>(safeNotes);
+  const [active, setActive] = useState(() => notes[0]?.id || '');
+  const [deleting, setDeleting] = useState(false);
+  const note = notes.find((item) => item.id === active);
   useEffect(() => localStorage.setItem(key, JSON.stringify(notes)), [notes]);
+
   const add = () => {
-    const n = {
+    const item: Note = {
       id: crypto.randomUUID(),
       title: 'Untitled note',
       content: '',
       updatedAt: new Date().toISOString(),
     };
-    setNotes((x) => [n, ...x]);
-    setActive(n.id);
+    setNotes((current) => [item, ...current]);
+    setActive(item.id);
   };
-  const update = (p: Partial<Note>) =>
-    setNotes((x) =>
-      x.map((n) => (n.id === active ? { ...n, ...p, updatedAt: new Date().toISOString() } : n)),
+  const update = (patch: Partial<Note>) =>
+    setNotes((current) =>
+      current.map((item) =>
+        item.id === active ? { ...item, ...patch, updatedAt: new Date().toISOString() } : item,
+      ),
     );
+  const remove = () => {
+    const remaining = notes.filter((item) => item.id !== active);
+    setNotes(remaining);
+    setActive(remaining[0]?.id || '');
+    setDeleting(false);
+  };
+
   return (
     <Page
       title="Notes"
@@ -39,49 +53,62 @@ export function Notes() {
         <>
           <ContextualAI feature="notes" defaultPrompt="Help me organize and improve my notes." />
           <button className="btn btn-primary" onClick={add}>
-            <Plus size={16} /> New note
+            <Plus size={17} /> New note
           </button>
         </>
       }
     >
       <div className="notes-layout">
-        <aside className="notes-list card">
-          {notes.map((n) => (
+        <aside className="notes-list card" aria-label="Your notes">
+          {notes.map((item) => (
             <button
-              className={'note-item ' + (active === n.id ? 'selected' : '')}
-              onClick={() => setActive(n.id)}
-              key={n.id}
+              className={'note-item ' + (active === item.id ? 'selected' : '')}
+              onClick={() => setActive(item.id)}
+              aria-pressed={active === item.id}
+              key={item.id}
             >
-              <b>{n.title}</b>
-              <span>{n.content || 'No content yet'}</span>
+              <b>{item.title || 'Untitled note'}</b>
+              <span>{item.content || 'No content yet'}</span>
             </button>
           ))}
           {!notes.length && <p className="muted">Create your first note.</p>}
         </aside>
-        <section className="card note-editor">
+        <section className="card note-editor" aria-label="Note editor">
           {note ? (
             <>
+              <label className="sr-only" htmlFor="note-title">
+                Note title
+              </label>
               <input
+                id="note-title"
                 className="note-title"
                 value={note.title}
-                onChange={(e) => update({ title: e.target.value })}
+                onChange={(event) => update({ title: event.target.value })}
               />
               <div className="editor-tools">
-                <button onClick={() => update({ content: note.content + '\n• ' })}>• List</button>
-                <button onClick={() => update({ content: note.content + '\n☐ ' })}>☐ Check</button>
+                <button type="button" onClick={() => update({ content: note.content + '\n• ' })}>
+                  • List
+                </button>
+                <button type="button" onClick={() => update({ content: note.content + '\n☐ ' })}>
+                  ☐ Check
+                </button>
                 <button
-                  onClick={() => {
-                    setNotes((x) => x.filter((n) => n.id !== active));
-                    setActive('');
-                  }}
+                  type="button"
+                  className="danger"
+                  onClick={() => setDeleting(true)}
+                  aria-label="Delete note"
                 >
-                  <Trash2 size={16} />
+                  <Trash2 size={18} />
                 </button>
               </div>
+              <label className="sr-only" htmlFor="note-body">
+                Note content
+              </label>
               <textarea
+                id="note-body"
                 className="note-body"
                 value={note.content}
-                onChange={(e) => update({ content: e.target.value })}
+                onChange={(event) => update({ content: event.target.value })}
                 placeholder="Write whatever you want…"
               />
             </>
@@ -95,6 +122,15 @@ export function Notes() {
           )}
         </section>
       </div>
+      {deleting && note && (
+        <ConfirmDialog
+          title="Delete this note?"
+          description={`“${note.title || 'Untitled note'}” will be permanently removed from this device.`}
+          confirmLabel="Delete note"
+          onCancel={() => setDeleting(false)}
+          onConfirm={remove}
+        />
+      )}
     </Page>
   );
 }

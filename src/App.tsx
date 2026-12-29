@@ -11,6 +11,7 @@ import type { AppTheme } from './themes/themeConfig';
 import { CloudSync } from './contexts/CloudSync';
 import { NativeAuth } from './components/shared/NativeAuth';
 import { NativeLifecycle } from './components/shared/NativeLifecycle';
+import { StartupScreen, SkeletonBlock } from './components/shared/Feedback';
 
 const Dashboard = lazy(() =>
   import('./pages/Dashboard').then((module) => ({ default: module.Dashboard })),
@@ -38,13 +39,15 @@ const StudyFiles = lazy(() =>
 );
 
 function Workspace({ children }: { children: ReactNode }) {
-  const { user, loading, configured } = useAuth();
-  if (loading) {
+  const { user, loading, configured, sessionError, retrySession } = useAuth();
+  if (loading) return <StartupScreen stage="Restoring your session securely…" />;
+  if (sessionError) {
     return (
-      <div className="app-loading" role="status">
-        <span className="loading-spinner" aria-hidden="true" />
-        Loading your workspace…
-      </div>
+      <StartupScreen
+        stage="Session restoration failed"
+        error={sessionError}
+        onRetry={retrySession}
+      />
     );
   }
   if (configured && !user) return <Redirect to="/sign-in" />;
@@ -61,92 +64,94 @@ function Routes() {
   return (
     <>
       <Theme />
-      <CloudSync />
-      <Suspense
-        fallback={
-          <div className="app-loading" role="status">
-            Loading this section…
-          </div>
-        }
-      >
-        <Switch>
-          <Route path="/" component={Landing} />
-          <Route path="/sign-in">{() => <AuthPage mode="sign-in" />}</Route>
-          <Route path="/sign-up">{() => <AuthPage mode="sign-up" />}</Route>
-          <Route path="/reset-password" component={ResetPassword} />
-          <Route path="/app">
-            {() => (
-              <Workspace>
-                <Dashboard />
-              </Workspace>
-            )}
-          </Route>
-          <Route path="/tasks">
-            {() => (
-              <Workspace>
-                <Tasks />
-              </Workspace>
-            )}
-          </Route>
-          <Route path="/habits">
-            {() => (
-              <Workspace>
-                <Habits />
-              </Workspace>
-            )}
-          </Route>
-          <Route path="/timetable">
-            {() => (
-              <Workspace>
-                <Timetable />
-              </Workspace>
-            )}
-          </Route>
-          <Route path="/analytics">
-            {() => (
-              <Workspace>
-                <Analytics />
-              </Workspace>
-            )}
-          </Route>
-          <Route path="/assistant">
-            {() => (
-              <Workspace>
-                <Assistant />
-              </Workspace>
-            )}
-          </Route>
-          <Route path="/notes">
-            {() => (
-              <Workspace>
-                <Notes />
-              </Workspace>
-            )}
-          </Route>
-          <Route path="/journal">
-            {() => (
-              <Workspace>
-                <Journal />
-              </Workspace>
-            )}
-          </Route>
-          <Route path="/study-files">
-            {() => (
-              <Workspace>
-                <StudyFiles />
-              </Workspace>
-            )}
-          </Route>
-          <Route path="/settings">
-            {() => (
-              <Workspace>
-                <Settings />
-              </Workspace>
-            )}
-          </Route>
-          <Route>{() => <Landing />}</Route>
-        </Switch>
-      </Suspense>
+      <CloudSync>
+        <Suspense
+          fallback={
+            <div className="app-loading" role="status">
+              <SkeletonBlock className="skeleton-title" />
+              <span>Loading this section…</span>
+            </div>
+          }
+        >
+          <Switch>
+            <Route path="/" component={Landing} />
+            <Route path="/sign-in">{() => <AuthPage mode="sign-in" />}</Route>
+            <Route path="/sign-up">{() => <AuthPage mode="sign-up" />}</Route>
+            <Route path="/reset-password" component={ResetPassword} />
+            <Route path="/app">
+              {() => (
+                <Workspace>
+                  <Dashboard />
+                </Workspace>
+              )}
+            </Route>
+            <Route path="/tasks">
+              {() => (
+                <Workspace>
+                  <Tasks />
+                </Workspace>
+              )}
+            </Route>
+            <Route path="/habits">
+              {() => (
+                <Workspace>
+                  <Habits />
+                </Workspace>
+              )}
+            </Route>
+            <Route path="/timetable">
+              {() => (
+                <Workspace>
+                  <Timetable />
+                </Workspace>
+              )}
+            </Route>
+            <Route path="/analytics">
+              {() => (
+                <Workspace>
+                  <Analytics />
+                </Workspace>
+              )}
+            </Route>
+            <Route path="/assistant">
+              {() => (
+                <Workspace>
+                  <Assistant />
+                </Workspace>
+              )}
+            </Route>
+            <Route path="/notes">
+              {() => (
+                <Workspace>
+                  <Notes />
+                </Workspace>
+              )}
+            </Route>
+            <Route path="/journal">
+              {() => (
+                <Workspace>
+                  <Journal />
+                </Workspace>
+              )}
+            </Route>
+            <Route path="/study-files">
+              {() => (
+                <Workspace>
+                  <StudyFiles />
+                </Workspace>
+              )}
+            </Route>
+            <Route path="/settings">
+              {() => (
+                <Workspace>
+                  <Settings />
+                </Workspace>
+              )}
+            </Route>
+            <Route>{() => <Landing />}</Route>
+          </Switch>
+        </Suspense>
+      </CloudSync>
     </>
   );
 }

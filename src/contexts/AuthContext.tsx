@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import type { User } from '@supabase/supabase-js';
 import { getAuthRedirectUrl, isNativePlatform, openExternalUrl } from '../services/platform';
 import { supabase, isSupabaseConfigured } from '../services/supabase';
@@ -12,6 +12,8 @@ type Auth = {
   user: User | null;
   loading: boolean;
   configured: boolean;
+  sessionError: string | null;
+  retrySession: () => void;
   signInWithGoogle: () => Promise<void>;
   signIn: (email: string, password: string) => Promise<string | null>;
   signUp: (
@@ -27,37 +29,78 @@ type Auth = {
 };
 
 const C = createContext<Auth | null>(null);
+const message = (cause: unknown) =>
+  cause instanceof Error ? cause.message : 'Something went wrong. Please try again.';
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(isSupabaseConfigured);
+  const [sessionError, setSessionError] = useState<string | null>(null);
+  const [sessionAttempt, setSessionAttempt] = useState(0);
+
+  const retrySession = useCallback(() => {
+    setSessionError(null);
+    setLoading(isSupabaseConfigured);
+    setSessionAttempt((value) => value + 1);
+  }, []);
 
   useEffect(() => {
     if (!supabase) {
       setLoading(false);
+      setSessionError(null);
       return;
     }
-    void supabase.auth
-      .getSession()
-      .then(({ data }) => {
-        setUser(data.session?.user ?? null);
-        setLoading(false);
-      })
-      .catch(() => {
+    const client = supabase;
+    let live = true;
+    let timeout = 0;
+    setLoading(true);
+    setSessionError(null);
+
+    const restore = async () => {
+      try {
+        const session = client.auth.getSession();
+        const result = await Promise.race([
+          session,
+          new Promise<never>((_, reject) => {
+            timeout = window.setTimeout(
+              () =>
+                reject(
+                  new Error(
+                    'Session restoration took too long. Check your connection and try again.',
+                  ),
+                ),
+              12000,
+            );
+          }),
+        ]);
+        if (!live) return;
+        setUser(result.data.session?.user ?? null);
+      } catch (cause) {
+        if (!live) return;
         setUser(null);
-        setLoading(false);
-      });
+        setSessionError(message(cause));
+      } finally {
+        if (live) setLoading(false);
+        window.clearTimeout(timeout);
+      }
+    };
+    void restore();
+
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
+    } = client.auth.onAuthStateChange((_event, session) => {
+      if (!live) return;
       setUser(session?.user ?? null);
+      setSessionError(null);
       setLoading(false);
     });
-    return () => subscription.unsubscribe();
-  }, []);
 
-  const error = (cause: unknown) =>
-    cause instanceof Error ? cause.message : 'Something went wrong. Please try again.';
+    return () => {
+      live = false;
+      window.clearTimeout(timeout);
+      subscription.unsubscribe();
+    };
+  }, [sessionAttempt]);
 
   return (
     <C.Provider
@@ -65,6 +108,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         user,
         loading,
         configured: isSupabaseConfigured,
+        sessionError,
+        retrySession,
         signInWithGoogle: async () => {
           if (!supabase) throw new Error('Supabase is not configured.');
           const native = isNativePlatform();
@@ -72,7 +117,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             provider: 'google',
             options: {
               redirectTo: getAuthRedirectUrl('/app'),
-              // The system browser can complete OAuth and return to the app scheme.
               skipBrowserRedirect: native,
             },
           });
@@ -88,7 +132,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             email,
             password,
           });
-          if (signInError) return error(signInError);
+          if (signInError) return message(signInError);
           if (data.user) setUser(data.user);
           return null;
         },
@@ -108,7 +152,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             },
           });
           if (signUpError) {
-            return { error: error(signUpError), confirmationRequired: false };
+            return { error: message(signUpError), confirmationRequired: false };
           }
           if (data.session) {
             if (data.user) setUser(data.user);
@@ -121,19 +165,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           const { error: resetError } = await supabase.auth.resetPasswordForEmail(email, {
             redirectTo: getAuthRedirectUrl('/reset-password'),
           });
-          return resetError ? error(resetError) : null;
+          return resetError ? message(resetError) : null;
         },
         updatePassword: async (password) => {
           if (!supabase) return 'Supabase is not configured.';
           const { error: updateError } = await supabase.auth.updateUser({ password });
-          return updateError ? error(updateError) : null;
+          return updateError ? message(updateError) : null;
         },
         signOut: async () => {
           try {
             await supabase?.auth.signOut();
           } finally {
-            // Always clear the local authenticated view, even if the network
-            // logout request cannot reach Supabase.
             setUser(null);
           }
         },
@@ -143,7 +185,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             data: { full_name: fullName },
           });
           if (data.user) setUser(data.user);
-          return profileError ? error(profileError) : null;
+          return profileError ? message(profileError) : null;
         },
       }}
     >

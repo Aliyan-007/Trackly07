@@ -1,6 +1,8 @@
 import logo from '../assets/trackly-logo.png';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useAuth } from '../contexts/AuthContext';
+import { useCloudSync } from '../contexts/CloudSync';
+import { CloudNotice } from '../components/shared/Feedback';
 import { Link, useLocation } from 'wouter';
 import {
   LayoutDashboard,
@@ -37,6 +39,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
   const [location] = useLocation();
   const [moreOpen, setMoreOpen] = useState(false);
   const { user, signOut } = useAuth();
+  const { error: cloudError, online, status: cloudStatus, retry } = useCloudSync();
   const displayName =
     user?.user_metadata?.full_name || user?.email?.split('@')[0] || 'Demo student';
 
@@ -78,7 +81,20 @@ export function AppLayout({ children }: { children: ReactNode }) {
         </div>
       </aside>
 
-      <main className="app-main">{children}</main>
+      <main className="app-main">
+        {(cloudError || !online) && (
+          <CloudNotice
+            message={
+              cloudError ||
+              'Reconnect to sync your workspace. Your device copy remains available offline.'
+            }
+            offline={!online}
+            onRetry={retry}
+            busy={cloudStatus === 'loading'}
+          />
+        )}
+        {children}
+      </main>
 
       <nav className="mobile-nav" aria-label="Primary navigation">
         {primaryNav.map(({ href, label, Icon }) => (

@@ -15,12 +15,13 @@ const config: CapacitorConfig = {
   },
   plugins: {
     SplashScreen: {
-      launchShowDuration: 1200,
-      launchAutoHide: true,
-      launchFadeOutDuration: 200,
+      // Keep native branding visible until AuthProvider finishes real initialization.
+      launchShowDuration: 0,
+      launchAutoHide: false,
+      launchFadeOutDuration: 0,
       backgroundColor: '#fbfbfa',
       androidSplashResourceName: 'splash',
-      androidScaleType: 'CENTER_CROP',
+      androidScaleType: 'CENTER',
       showSpinner: false,
     },
     StatusBar: {

@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { Modal } from '../ui/Modal';
 import { requestAI } from '../../services/ai';
+import { RefreshCw } from './Icons';
+
 export function ContextualAI({
   feature,
   defaultPrompt,
@@ -10,44 +12,77 @@ export function ContextualAI({
   defaultPrompt: string;
   context?: unknown;
 }) {
-  const [open, setOpen] = useState(false),
-    [prompt, setPrompt] = useState(defaultPrompt),
-    [reply, setReply] = useState(''),
-    [busy, setBusy] = useState(false);
-  const run = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const [open, setOpen] = useState(false);
+  const [prompt, setPrompt] = useState(defaultPrompt);
+  const [reply, setReply] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const execute = async () => {
+    if (!prompt.trim() || busy) return;
     setBusy(true);
     setReply('');
+    setError('');
     try {
       const result = await requestAI({
-        messages: [{ role: 'user', content: prompt }],
+        messages: [{ role: 'user', content: prompt.trim() }],
         context: { feature, ...(context as object) },
       });
       setReply(result.message);
-    } catch (error) {
-      setReply(error instanceof Error ? error.message : 'AI is unavailable.');
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'AI is unavailable. Please try again.');
     } finally {
       setBusy(false);
     }
   };
+
   return (
     <>
       {open && (
         <Modal title={`Ask AI about ${feature}`} onClose={() => setOpen(false)}>
-          <form onSubmit={run} style={{ display: 'grid', gap: 12 }}>
-            <label style={{ fontSize: 13, fontWeight: 700 }}>
+          <form
+            className="stack-form"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void execute();
+            }}
+          >
+            <label>
               What should change?
               <textarea
                 className="input"
-                rows={3}
+                rows={4}
                 value={prompt}
-                onChange={(e) => setPrompt(e.target.value)}
-                style={{ marginTop: 6, resize: 'vertical' }}
+                onChange={(event) => setPrompt(event.target.value)}
               />
             </label>
-            <button className="btn btn-primary">{busy ? 'Thinking…' : 'Generate a plan'}</button>
+            <button className="btn btn-primary" disabled={busy || !prompt.trim()}>
+              {busy ? 'Thinking…' : 'Generate a plan'}
+            </button>
           </form>
-          {reply && <div className="ai-result">{reply}</div>}
+          {busy && (
+            <p className="muted form-status" role="status">
+              Looking for a realistic plan…
+            </p>
+          )}
+          {error && (
+            <div className="inline-error" role="alert">
+              <span>{error}</span>
+              <button
+                type="button"
+                className="btn btn-soft"
+                onClick={() => void execute()}
+                disabled={busy}
+              >
+                <RefreshCw size={16} /> Retry
+              </button>
+            </div>
+          )}
+          {reply && (
+            <div className="ai-result" role="status">
+              {reply}
+            </div>
+          )}
         </Modal>
       )}
       <button className="btn btn-soft" onClick={() => setOpen(true)}>

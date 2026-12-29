@@ -3,6 +3,8 @@ import { useState } from 'react';
 import { Link, useLocation } from 'wouter';
 import { useAuth } from '../contexts/AuthContext';
 import { requestWelcome } from '../services/welcome';
+import { PasswordInput } from '../components/shared/PasswordInput';
+
 const withTimeout = <T,>(promise: Promise<T>, ms = 15000) =>
   Promise.race([
     promise,
@@ -10,86 +12,96 @@ const withTimeout = <T,>(promise: Promise<T>, ms = 15000) =>
       window.setTimeout(
         () =>
           reject(
-            new Error(
-              'Sign-in took too long. Check your internet connection and Supabase settings, then try again.',
-            ),
+            new Error('The request took too long. Check your internet connection and try again.'),
           ),
         ms,
       ),
     ),
   ]);
+
 export function AuthPage({ mode }: { mode: 'sign-in' | 'sign-up' }) {
-  const auth = useAuth(),
-    [, nav] = useLocation();
-  const [email, setEmail] = useState(''),
-    [password, setPassword] = useState(''),
-    [confirm, setConfirm] = useState(''),
-    [fullName, setFullName] = useState(''),
-    [role, setRole] = useState('Student'),
-    [message, setMessage] = useState(''),
-    [busy, setBusy] = useState(false);
+  const auth = useAuth();
+  const [, navigate] = useLocation();
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [fullName, setFullName] = useState('');
+  const [role, setRole] = useState('Student');
+  const [message, setMessage] = useState('');
+  const [messageError, setMessageError] = useState(false);
+  const [busy, setBusy] = useState<'email' | 'google' | null>(null);
   const isSignUp = mode === 'sign-up';
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
+
+  const showMessage = (value: string, error = true) => {
+    setMessage(value);
+    setMessageError(error);
+  };
+
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault();
     if (busy) return;
-    setMessage('');
+    showMessage('');
     if (isSignUp && password !== confirm) {
-      setMessage('Passwords do not match. Please try again.');
+      showMessage('Passwords do not match. Please try again.');
       return;
     }
-    setBusy(true);
+    setBusy('email');
     try {
       if (isSignUp) {
         const result = await withTimeout(auth.signUp(email, password, fullName, role));
         if (result.error) {
-          setMessage(result.error);
+          showMessage(result.error);
           return;
         }
         if (result.confirmationRequired) {
-          setMessage('Check your email to confirm your account, then sign in.');
+          showMessage('Check your email to confirm your account, then sign in.', false);
           setPassword('');
           setConfirm('');
           return;
         }
-        // Delivery remains best-effort and authenticated by the server function.
         void requestWelcome().catch(() => undefined);
-        nav('/app');
+        navigate('/app');
         return;
       }
 
       const error = await withTimeout(auth.signIn(email, password));
       if (error) {
-        setMessage(error);
+        showMessage(error);
         return;
       }
-      nav('/app');
+      navigate('/app');
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Unable to sign in. Please try again.');
+      showMessage(error instanceof Error ? error.message : 'Unable to sign in. Please try again.');
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   };
+
   const google = async () => {
-    setBusy(true);
-    setMessage('');
+    if (busy) return;
+    setBusy('google');
+    showMessage('');
     try {
       await withTimeout(auth.signInWithGoogle(), 12000);
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Google sign-in could not start.');
+      showMessage(error instanceof Error ? error.message : 'Google sign-in could not start.');
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   };
+
   return (
     <main className="auth-page">
       <section className="auth-panel">
         <Link href="/" className="brand">
-          <img src={logo} className="brand-logo" alt="Trackly logo" />
-          Trackly
+          <img src={logo} className="brand-logo" alt="" />
+          <b>Trackly</b>
         </Link>
         <div className="auth-copy">
           <span className="eyebrow">PLAN · TRACK · ACHIEVE</span>
-          <h1>{isSignUp ? 'A clearer semester starts here.' : 'Welcome back.'}</h1>
+          <h1 className="serif">
+            {isSignUp ? 'A clearer semester starts here.' : 'Welcome back.'}
+          </h1>
           <p>
             {isSignUp
               ? 'Create a personal space for your classes, work, and small daily wins.'
@@ -99,17 +111,20 @@ export function AuthPage({ mode }: { mode: 'sign-in' | 'sign-up' }) {
         <button
           className="btn btn-google"
           type="button"
-          disabled={!auth.configured || busy}
-          onClick={google}
+          disabled={!auth.configured || busy !== null}
+          onClick={() => void google()}
         >
-          <span className="google-dot">G</span>Continue with Google
+          <span className="google-dot" aria-hidden="true">
+            G
+          </span>
+          {busy === 'google' ? 'Opening Google…' : 'Continue with Google'}
         </button>
         <div className="auth-divider">
           <span />
           or continue with email
           <span />
         </div>
-        <form onSubmit={submit} className="auth-form">
+        <form onSubmit={(event) => void submit(event)} className="auth-form">
           {isSignUp && (
             <>
               <label htmlFor="full-name">
@@ -121,7 +136,7 @@ export function AuthPage({ mode }: { mode: 'sign-in' | 'sign-up' }) {
                   className="input"
                   placeholder="How should we call you?"
                   value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
+                  onChange={(event) => setFullName(event.target.value)}
                   required
                 />
               </label>
@@ -132,7 +147,7 @@ export function AuthPage({ mode }: { mode: 'sign-in' | 'sign-up' }) {
                   name="role"
                   className="input"
                   value={role}
-                  onChange={(e) => setRole(e.target.value)}
+                  onChange={(event) => setRole(event.target.value)}
                 >
                   <option>Student</option>
                   <option>Self-learner</option>
@@ -150,54 +165,56 @@ export function AuthPage({ mode }: { mode: 'sign-in' | 'sign-up' }) {
               autoComplete="email"
               className="input"
               type="email"
+              inputMode="email"
               placeholder="you@example.com"
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              onChange={(event) => setEmail(event.target.value)}
               required
             />
           </label>
-          <label htmlFor={isSignUp ? 'new-password' : 'password'}>
-            Password
-            <input
-              id={isSignUp ? 'new-password' : 'password'}
-              name={isSignUp ? 'newPassword' : 'password'}
-              autoComplete={isSignUp ? 'new-password' : 'current-password'}
-              className="input"
-              type="password"
-              placeholder="At least 6 characters"
-              minLength={6}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-            />
-          </label>
+          <PasswordInput
+            id={isSignUp ? 'new-password' : 'password'}
+            label={isSignUp ? 'New password' : 'Password'}
+            autoComplete={isSignUp ? 'new-password' : 'current-password'}
+            placeholder="At least 6 characters"
+            value={password}
+            onChange={setPassword}
+          />
           {isSignUp && (
-            <label htmlFor="confirm-password">
-              Confirm password
-              <input
-                id="confirm-password"
-                name="confirmPassword"
-                autoComplete="new-password"
-                className="input"
-                type="password"
-                placeholder="Repeat your password"
-                minLength={6}
-                value={confirm}
-                onChange={(e) => setConfirm(e.target.value)}
-                required
-              />
-            </label>
+            <PasswordInput
+              id="confirm-password"
+              label="Confirm password"
+              autoComplete="new-password"
+              placeholder="Repeat your password"
+              value={confirm}
+              onChange={setConfirm}
+            />
+          )}
+          {!isSignUp && (
+            <div className="form-help-row">
+              <Link href="/reset-password">Forgot password?</Link>
+            </div>
           )}
           <button
-            disabled={!auth.configured || busy}
+            disabled={!auth.configured || busy !== null}
             className="btn btn-primary auth-submit"
             type="submit"
           >
-            {busy ? 'Just a moment…' : isSignUp ? 'Create my workspace' : 'Sign in to Trackly'}
+            {busy === 'email'
+              ? isSignUp
+                ? 'Creating your workspace…'
+                : 'Signing in…'
+              : isSignUp
+                ? 'Create my workspace'
+                : 'Sign in to Trackly'}
           </button>
         </form>
         {message && (
-          <p className="form-message" role="status" aria-live="polite">
+          <p
+            className="form-message"
+            data-tone={messageError ? 'error' : 'success'}
+            role={messageError ? 'alert' : 'status'}
+          >
             {message}
           </p>
         )}
