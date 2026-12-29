@@ -4,7 +4,7 @@
 
 The active root React 19 + TypeScript + Vite application is packaged with **Capacitor 8.7.2**. The legacy `trackly/` snapshot is not an input to this work and was not modified. The Android project is present under `android/`, and `npx cap sync android` completed successfully.
 
-**No APK has been generated.** This sandbox has Node 22/npm but no Java/JDK, Gradle executable, Android SDK, or `adb`. Android compilation, emulator/device tests, installation, OAuth callbacks, and live backend flows remain unverified. Do not treat the presence of `android/` as a built or signed APK.
+A real debug APK was built successfully on GitHub Actions using JDK 21, Android SDK 36, and Gradle 8.14.3. The deliverable is `dist/apk/Trackly-debug.apk` (6,747,306 bytes; SHA-256 `93ad93ed5d3283ffe58dfc00f0be5a218a5f63ebde41dd427219ebd2a8948ac1`). The local sandbox still has no Java/JDK, Gradle executable, Android SDK, `adb`, device, or emulator, so installation, launch, OAuth callbacks, and live backend flows remain unverified on a device.
 
 ## Architecture and native configuration
 
@@ -80,22 +80,23 @@ With JDK 21, Android SDK 36, and `ANDROID_HOME`/`ANDROID_SDK_ROOT` configured:
 
 ```bash
 cd android
-./gradlew :app:assembleDebug
+gradlew.bat :app:assembleDebug
+# On Linux/macOS, use ./gradlew :app:assembleDebug instead.
 ```
 
-After a successful build, the expected debug APK path is:
+The native Gradle output is `android/app/build/outputs/apk/debug/app-debug.apk`. The verified deliverable copied from that output is:
 
 ```text
-android/app/build/outputs/apk/debug/app-debug.apk
+dist/apk/Trackly-debug.apk
 ```
 
 Install it on a connected device/emulator with:
 
 ```bash
-adb install -r android/app/build/outputs/apk/debug/app-debug.apk
+adb install -r dist/apk/Trackly-debug.apk
 ```
 
-These commands were **not run here** because the required toolchain is absent. No `app-debug.apk` should be inferred from this guide.
+The debug build and hosted APK verification were run successfully on GitHub Actions. The `adb install` command was **not run** because this sandbox has no device, emulator, or `adb`.
 
 Open the project in Android Studio with `npm run android:open` when the SDK is available. For a release build, create a keystore and an ignored `android/signing.properties` file (do not commit passwords or private keys):
 
@@ -121,7 +122,10 @@ For a version bump, update `package.json`, `android/app/build.gradle` (`versionC
 
 - `npm test`: **27 tests passed, 0 failed** (mocked assistant authorization/rate limiting/CORS/timeouts, welcome delivery, file MIME rules, and native configuration checks).
 - `npm run build`: TypeScript and Vite production build passed; route-level code splitting and on-demand PDF/PPTX parser loading are enabled.
-- `npx cap sync android`: completed and found the eight intended native plugins; the synced assets match the final `dist` output apart from generated Cordova files.
+- `npx cap sync android`: completed and found the eight intended native plugins; the synced assets match the final `dist` output apart from generated Cordova files and platform line endings.
+- Hosted `gradlew.bat :app:assembleDebug --no-daemon`: **BUILD SUCCESSFUL** (225 tasks).
+- Hosted `apksigner verify` and `aapt dump badging`: passed. Local APK inspection also confirmed a valid ZIP, package `app.trackly.android`, name `Trackly`, version `1.0.0`/`1`, an APK v2 signature block, and an `Android Debug` certificate.
+- Local asset checks confirmed the supplied public runtime values, 36 packaged public assets, matching Capacitor configuration, and no privileged-key patterns, signing files, or broad storage permissions.
 - `npm audit --summary` and `npm audit --omit=dev --summary`: each reported **0 vulnerabilities**. No `npm audit fix` was run.
 - No live Supabase/Netlify/Resend/AI requests were made by the tests.
 
@@ -132,10 +136,10 @@ Still required on a device/emulator:
 - sign-up, login, logout, persistent sessions, token refresh, password reset, email confirmation, supported Google OAuth redirects, expired sessions, and unauthorized requests;
 - 320/360/390/428 px layouts, touch targets, dialogs, forms, keyboard scrolling, back behavior, pause/resume, offline/online recovery, and ordinary-device performance;
 - PDF/PPTX system picking, invalid and oversized files, large uploads and failures, private list/open/download/share behavior, and reconnection after upload;
-- actual Android compilation and installation, plus signed-release/version verification.
+- installation and launch on a physical device/emulator, plus signed-release/version verification.
 
 ## Security and limitations
 
 The existing Supabase Auth, database/RLS, private Storage, server-side upload quotas, AI rate limits, and authenticated Netlify delivery remain the backend boundary. No direct AI-provider call was added to the client. Webhook email remains disabled. The existing quota RPC is consumed before upload/AI work; if a backend transaction or quota refund is needed after a failure, it requires a separately reviewed and approved backend change.
 
-PDF/PPTX note generation requires readable text and a supported parser. Opening or sharing a file depends on the Android apps available on the device. Native auth deep links require the Supabase redirect allowlist entries above. Live authentication, RLS/Storage isolation, email delivery, AI behavior, Android layout behavior, and APK generation are not claimed as verified.
+PDF/PPTX note generation requires readable text and a supported parser. Opening or sharing a file depends on the Android apps available on the device. Native auth deep links require the Supabase redirect allowlist entries above. APK generation, packaged metadata, and debug-signature verification were performed as described above; live authentication, RLS/Storage isolation, email delivery, AI behavior, Android layout behavior, and device installation/launch remain unverified.
