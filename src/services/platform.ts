@@ -1,15 +1,54 @@
 import { Capacitor } from '@capacitor/core';
 import { getPublicConfig } from './publicConfig';
 import { getAuthRedirectUrlForPlatform, type AuthRedirectPath } from '../utils/authRedirect';
+import { authDiagnostic } from '../utils/authDiagnostics';
 
 export type NetlifyFunctionName = 'assistant' | 'welcome';
 
+type CapacitorWindow = Window & {
+  WEBVIEW_SERVER_URL?: string;
+  androidBridge?: { postMessage?: unknown };
+  webkit?: { messageHandlers?: { bridge?: { postMessage?: unknown } } };
+};
+
+function capacitorWindow(): CapacitorWindow | undefined {
+  return typeof window === 'undefined' ? undefined : (window as CapacitorWindow);
+}
+
+function hasNativeServerMarker(): boolean {
+  const value = capacitorWindow()?.WEBVIEW_SERVER_URL;
+  return typeof value === 'string' && value.length > 0;
+}
+
+function markerPlatform(): 'android' | 'ios' | null {
+  const current = capacitorWindow();
+  if (current?.webkit?.messageHandlers?.bridge) return 'ios';
+  if (current?.androidBridge || hasNativeServerMarker()) return 'android';
+  return null;
+}
+
 export function isNativePlatform(): boolean {
-  return Capacitor.isNativePlatform();
+  // The early bootstrap normally makes Capacitor report the platform itself.
+  // Keep the native-server fallback for WebViews that omit androidBridge from
+  // the page global; never treat the local https://localhost origin as web auth.
+  return Capacitor.isNativePlatform() || markerPlatform() !== null;
 }
 
 export function isAndroidPlatform(): boolean {
-  return Capacitor.getPlatform() === 'android';
+  const platform = Capacitor.getPlatform();
+  if (platform === 'android' || platform === 'ios') return platform === 'android';
+  return markerPlatform() === 'android';
+}
+
+/**
+ * Browser.open must use the native plugin, not its web fallback. In particular,
+ * a missing bridge must produce an error instead of a website OAuth redirect.
+ */
+export function canOpenNativeOAuth(): boolean {
+  const current = capacitorWindow();
+  const androidReady = typeof current?.androidBridge?.postMessage === 'function';
+  const iosReady = typeof current?.webkit?.messageHandlers?.bridge?.postMessage === 'function';
+  return Capacitor.isNativePlatform() && (androidReady || iosReady);
 }
 
 /**
@@ -41,8 +80,21 @@ export function getNetlifyFunctionUrl(name: NetlifyFunctionName): string {
 
 /** Supabase redirect allowlists need the exact web or custom-scheme callback. */
 export function getAuthRedirectUrl(path: AuthRedirectPath): string {
+  const native = isNativePlatform();
+  authDiagnostic({
+    event: 'platform',
+    platform: Capacitor.getPlatform(),
+    native,
+    nativeBridge: canOpenNativeOAuth(),
+  });
+  authDiagnostic({
+    event: 'redirect',
+    platform: native ? 'native' : 'web',
+    path,
+    destination: native ? 'custom-scheme' : 'web-origin',
+  });
   return getAuthRedirectUrlForPlatform(
-    isNativePlatform(),
+    native,
     typeof window === 'undefined' ? undefined : window.location.origin,
     path,
   );

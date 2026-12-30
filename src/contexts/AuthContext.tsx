@@ -1,11 +1,14 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import type { User } from '@supabase/supabase-js';
-import { getAuthRedirectUrl, isNativePlatform, openExternalUrl } from '../services/platform';
-import { supabase, isSupabaseConfigured } from '../services/supabase';
 import {
-  clearPendingNativeOAuthFlow,
-  rememberNativeOAuthFlow,
-} from '../utils/nativeOAuthFlow';
+  canOpenNativeOAuth,
+  getAuthRedirectUrl,
+  isNativePlatform,
+  openExternalUrl,
+} from '../services/platform';
+import { supabase, isSupabaseConfigured } from '../services/supabase';
+import { authDiagnostic } from '../utils/authDiagnostics';
+import { clearPendingNativeOAuthFlow, rememberNativeOAuthFlow } from '../utils/nativeOAuthFlow';
 
 export type SignUpResult = {
   error: string | null;
@@ -61,6 +64,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setSessionError(null);
 
     const restore = async () => {
+      authDiagnostic({ event: 'session-restoration', status: 'started', authenticated: false });
       try {
         const session = client.auth.getSession();
         const result = await Promise.race([
@@ -78,9 +82,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           }),
         ]);
         if (!live) return;
+        const authenticated = Boolean(result.data.session?.user);
+        authDiagnostic({
+          event: 'session-restoration',
+          status: authenticated ? 'restored' : 'empty',
+          authenticated,
+        });
         setUser(result.data.session?.user ?? null);
       } catch (cause) {
         if (!live) return;
+        authDiagnostic({
+          event: 'session-restoration',
+          status: 'error',
+          authenticated: false,
+        });
         setUser(null);
         setSessionError(message(cause));
       } finally {
@@ -118,6 +133,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           if (!supabase) throw new Error('Supabase is not configured.');
           const native = isNativePlatform();
           const redirectTo = getAuthRedirectUrl('/app');
+          authDiagnostic({
+            event: 'oauth-started',
+            platform: native ? 'native' : 'web',
+            destination: native ? 'custom-scheme' : 'web-origin',
+          });
           const { data, error: oauthError } = await supabase.auth.signInWithOAuth({
             provider: 'google',
             options: {
@@ -136,6 +156,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               window.dispatchEvent(new Event('trackly:native-oauth-started'));
             }
             try {
+              if (!canOpenNativeOAuth()) {
+                throw new Error(
+                  'The native browser is unavailable. Close and reopen Trackly, then try again.',
+                );
+              }
               await openExternalUrl(data.url);
             } catch (cause) {
               clearPendingNativeOAuthFlow();

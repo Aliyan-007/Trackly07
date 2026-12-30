@@ -17,6 +17,7 @@ import {
   parseNativeAuthCallback,
 } from '../../utils/nativeAuthCallback';
 import { createNativeCallbackGuard } from '../../utils/nativeCallbackGuard';
+import { authDiagnostic } from '../../utils/authDiagnostics';
 
 const CANCELLED_MESSAGE = 'Google sign-in was cancelled. You can try again when you are ready.';
 const WEB_CALLBACK_MESSAGE =
@@ -38,9 +39,9 @@ function isConfiguredWebAuthCallback(rawUrl: string): boolean {
     });
     return Boolean(
       params.get('code') ||
-        params.get('access_token') ||
-        params.get('error') ||
-        params.get('error_description'),
+      params.get('access_token') ||
+      params.get('error') ||
+      params.get('error_description'),
     );
   } catch {
     return false;
@@ -83,7 +84,12 @@ export function NativeAuth() {
     };
 
     const handle = async (rawUrl: string) => {
-      if (isConfiguredWebAuthCallback(rawUrl)) {
+      const webCallback = isConfiguredWebAuthCallback(rawUrl);
+      authDiagnostic({
+        event: 'callback-received',
+        source: webCallback ? 'web' : rawUrl.startsWith('trackly://auth/') ? 'native' : 'other',
+      });
+      if (webCallback) {
         if (!guard.begin('web-callback')) return;
         oauthAttemptActive.current = false;
         clearPendingNativeOAuthFlow();
@@ -113,7 +119,9 @@ export function NativeAuth() {
         await closeSystemBrowser();
         guard.finish();
         showError(
-          cause instanceof Error ? cause.message : 'This sign-in link is not valid. Please try again.',
+          cause instanceof Error
+            ? cause.message
+            : 'This sign-in link is not valid. Please try again.',
         );
         return;
       }
@@ -139,7 +147,17 @@ export function NativeAuth() {
         }
         const flowId =
           callback.flowId ??
-          (callback.code && callback.path === '/app' ? pending?.flowId ?? undefined : undefined);
+          (callback.code && callback.path === '/app' ? (pending?.flowId ?? undefined) : undefined);
+        authDiagnostic({
+          event: 'pkce-exchange',
+          destination: callback.path,
+          credential: callback.code
+            ? 'pkce'
+            : callback.accessToken && callback.refreshToken
+              ? 'token-pair'
+              : 'email',
+          correlation: callback.flowId ? 'callback' : flowId ? 'pending' : 'none',
+        });
         const result = await completeNativeAuth(rawUrl, flowId);
         clearPendingNativeOAuthFlow();
         await closeSystemBrowser();

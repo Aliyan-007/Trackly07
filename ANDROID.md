@@ -31,6 +31,10 @@ VITE_NETLIFY_SITE_URL=https://YOUR_PUBLIC_SITE.netlify.app
 
 At build time, Vite reads only the three allowlisted public keys above and emits `dist/trackly-public-config.js`. The HTML loads that self-hosted script before the application bundle, which preserves the existing Netlify `script-src 'self'` CSP. The file contains no server-only environment values. Do not replace it with an inline script or serialize `process.env` into the client.
 
+The HTML also loads `/trackly-native-platform.js` before the module bundle. Capacitor injects `WEBVIEW_SERVER_URL` before page scripts on Android; the bootstrap uses that marker or a native bridge to set Capacitor's custom-platform hint before `@capacitor/core` registers App and Browser. This prevents a local WebView from being mistaken for a website when `androidBridge` is not exposed to the page. Ordinary browser visits have no native marker and remain on the web platform. The script is same-origin, contains no credentials, and must not be replaced with an inline script.
+
+Development builds emit `[trackly:auth]` diagnostics for platform selection, redirect selection, OAuth initiation, callback reception, PKCE exchange, and session restoration. Their payloads are allowlisted and contain no raw callback URLs, authorization codes, tokens, passwords, flow IDs, errors, or session objects.
+
 Never put these in `VITE_*` variables, `capacitor.config.ts`, Android resources, or the APK:
 
 - `SUPABASE_SERVICE_ROLE_KEY`
