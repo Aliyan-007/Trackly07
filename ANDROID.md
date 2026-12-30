@@ -4,7 +4,7 @@
 
 The active root React 19 + TypeScript + Vite application is packaged with **Capacitor 8.7.2**. The legacy `trackly/` snapshot is not an input to this work and was not modified. The Android project is present under `android/`, and `npx cap sync android` completed successfully.
 
-A real debug APK was built successfully on GitHub Actions using JDK 21, Android SDK 36, and Gradle 8.14.3. The current deliverable is `dist/apk/Trackly-debug.apk` (6,752,904 bytes; SHA-256 `5600db32ca7b6ef58b12b59390c94e4cc40b5aaec10b7beb91f6bccb466955b6`), with an identical copy at the repository root as `Trackly-debug.apk`. It comes from hosted run `52727475010` at source commit `ce6361e`; GitHub Actions artifact `18231736410` (`trackly-debug-apk`) was active when checked. The APK was recovered from the workflow's recorded Git blob and independently inspected and cryptographically verified locally. The local sandbox still has no Java/JDK, Gradle executable, Android SDK, `adb`, device, or emulator, so installation, launch, OAuth callbacks, and live backend flows remain unverified on a device.
+A real debug APK was built successfully on GitHub Actions using JDK 21, Android SDK 36, and Gradle 8.14.3. The current deliverable is `dist/apk/Trackly-debug.apk` (6,766,752 bytes; SHA-256 `49f3b174d23f4d162e810d167d3260e51513f1c433ead6a2593218589832cf82`), with an identical copy at the repository root as `Trackly-debug.apk`. It comes from hosted run `52792756276` at source commit `e24bafc` (which includes the redesign); GitHub Actions artifact `18259185738` (`trackly-debug-apk`) was active when checked. The APK was recovered from the workflow's recorded Git blob and checked locally for ZIP/CRC integrity, package metadata, and the v2 RSA signed-data signature. The hosted `apksigner` and `aapt` checks also passed. The local sandbox still has no Java/JDK, Gradle executable, Android SDK, `adb`, device, or emulator, so installation, launch, OAuth callbacks, and live backend flows remain unverified on a device.
 
 ## Architecture and native configuration
 
@@ -96,7 +96,7 @@ Install it on a connected device/emulator with:
 adb install dist/apk/Trackly-debug.apk
 ```
 
-This hosted debug build uses a new Android Debug certificate (SHA-256 `9be2ee8eb006b3a8d82d7a57acc326ec12fd9146ae1946ae19d6b230ddd9747b04f6d0`), which differs from the previous workspace APK. Uninstall an older differently signed debug copy first; signature-compatible updates require reusing the original debug keystore.
+This hosted debug build uses an Android Debug certificate (SHA-256 `13:b4:cf:6b:58:e3:cd:19:31:9b:e7:0a:b4:96:7c:c6:41:47:b1:c4:77:a5:1a:ed:7d:5b:11:83:0c:93:24:b0`), which differs from the earlier baseline APK. Uninstall an older differently signed debug copy first; signature-compatible updates require reusing the original debug keystore.
 
 The debug build and hosted APK verification were run successfully on GitHub Actions. The `adb install` command was **not run** because this sandbox has no device, emulator, or `adb`.
 
@@ -122,11 +122,11 @@ For a version bump, update `package.json`, `android/app/build.gradle` (`versionC
 
 ## Verification performed in this environment
 
-- `npm test`: **43 tests passed, 0 failed** (mocked mobile UI, authentication, responsive layout, loading, and native configuration checks, plus assistant authorization/rate limiting/CORS/timeouts, welcome delivery, date handling, and file MIME rules).
+- `npm test`: **50 tests passed, 0 failed** (mocked mobile UI, authentication, responsive layout, loading, native PKCE/deep-link configuration, and native configuration checks, plus assistant authorization/rate limiting/CORS/timeouts, welcome delivery, date handling, and file MIME rules).
 - `npm run build`: TypeScript and Vite production build passed; route-level code splitting and on-demand PDF/PPTX parser loading are enabled.
 - `npx cap sync android`: completed and found the eight intended native plugins; the synced assets match the final `dist` output apart from generated Cordova files and platform line endings.
-- Hosted run `52727475010`: `gradlew.bat :app:assembleDebug --no-daemon`, `apksigner verify`, and `aapt dump badging` all passed; artifact `18231736410` was uploaded successfully.
-- Local APK inspection confirmed a valid ZIP and CRC set, package `app.trackly.android`, name `Trackly`, version `1.0.0`/`1`, only the expected network permissions, and an `Android Debug` certificate. The APK v2 protected-content digest and RSA signature were independently verified, and the signer public key matches the certificate. The hosted APK contains 37 files under `assets/public/`.
+- Hosted run `52792756276`: `gradlew.bat :app:assembleDebug --no-daemon`, `apksigner verify`, and `aapt dump badging` all passed; artifact `18259185738` was uploaded successfully.
+- Local APK inspection confirmed a valid ZIP and CRC set, package `app.trackly.android`, name `Trackly`, version `1.0.0`/`1`, the expected source-requested network permissions without broad storage access, and an `Android Debug` certificate. The APK v2 RSA signed-data signature was independently verified with the certificate public key; hosted `apksigner` verification covered the protected content. The hosted APK contains 37 files under `assets/public/`.
 - The hosted build used the public runtime configuration written by the workflow. No device installation, live Supabase/Netlify/Storage/Realtime/AI/email request, or ordinary-device performance validation was performed.
 - `npm audit --summary` and `npm audit --omit=dev --summary`: each reported **0 vulnerabilities**. No `npm audit fix` was run.
 - No live Supabase/Netlify/Resend/AI requests were made by the tests.
@@ -136,7 +136,7 @@ The Vite build retains large-chunk warnings for the analytics bundle, PDF worker
 Still required on a device/emulator:
 
 - sign-up, login, logout, persistent sessions, token refresh, password reset, email confirmation, supported Google OAuth redirects, expired sessions, and unauthorized requests;
-- 320/360/390/428 px layouts, touch targets, dialogs, forms, keyboard scrolling, back behavior, pause/resume, offline/online recovery, and ordinary-device performance;
+- 320/360/375/390/393/412/430 px phone layouts plus 600/768/1024 px and landscape checks, touch targets, dialogs, forms, keyboard scrolling, back behavior, pause/resume, offline/online recovery, and ordinary-device performance;
 - PDF/PPTX system picking, invalid and oversized files, large uploads and failures, private list/open/download/share behavior, and reconnection after upload;
 - installation and launch on a physical device/emulator, plus signed-release/version verification.
 
