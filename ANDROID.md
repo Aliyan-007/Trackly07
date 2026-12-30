@@ -4,7 +4,7 @@
 
 The active root React 19 + TypeScript + Vite application is packaged with **Capacitor 8.7.2**. The legacy `trackly/` snapshot is not an input to this work and was not modified. The Android project is present under `android/`, and `npx cap sync android` completed successfully.
 
-A real debug APK was built successfully on GitHub Actions using JDK 21, Android SDK 36, and Gradle 8.14.3. The current deliverable is `dist/apk/Trackly-debug.apk` (6,749,180 bytes; SHA-256 `a88252b4520b9aa32bde2255512d63842d4e309304a4d550a3e39568910d00c5`), with an identical copy at the repository root as `Trackly-debug.apk`. It comes from hosted run `52587795319` at commit `9c5dd9a`; GitHub Actions artifact `18171269733` (`trackly-debug-apk`) was active when checked. The APK was recovered from the workflow's recorded Git blob and independently inspected and cryptographically verified locally. The local sandbox still has no Java/JDK, Gradle executable, Android SDK, `adb`, device, or emulator, so installation, launch, OAuth callbacks, and live backend flows remain unverified on a device.
+A real debug APK was built successfully on GitHub Actions using JDK 21, Android SDK 36, and Gradle 8.14.3. The current deliverable is `dist/apk/Trackly-debug.apk` (6,752,904 bytes; SHA-256 `5600db32ca7b6ef58b12b59390c94e4cc40b5aaec10b7beb91f6bccb466955b6`), with an identical copy at the repository root as `Trackly-debug.apk`. It comes from hosted run `52727475010` at source commit `ce6361e`; GitHub Actions artifact `18231736410` (`trackly-debug-apk`) was active when checked. The APK was recovered from the workflow's recorded Git blob and independently inspected and cryptographically verified locally. The local sandbox still has no Java/JDK, Gradle executable, Android SDK, `adb`, device, or emulator, so installation, launch, OAuth callbacks, and live backend flows remain unverified on a device.
 
 ## Architecture and native configuration
 
@@ -96,7 +96,7 @@ Install it on a connected device/emulator with:
 adb install dist/apk/Trackly-debug.apk
 ```
 
-This hosted debug build uses a new Android Debug certificate (SHA-256 `64d0ec7133d9fee53cf18bcb73e35834027bec9c3362c9cfa050bce77a50fdb5`), which differs from the previous workspace APK. Uninstall an older differently signed debug copy first; signature-compatible updates require reusing the original debug keystore.
+This hosted debug build uses a new Android Debug certificate (SHA-256 `9be2ee8eb006b3a8d82d7a57acc326ec12fd9146ae1946ae19d6b230ddd9747b04f6d0`), which differs from the previous workspace APK. Uninstall an older differently signed debug copy first; signature-compatible updates require reusing the original debug keystore.
 
 The debug build and hosted APK verification were run successfully on GitHub Actions. The `adb install` command was **not run** because this sandbox has no device, emulator, or `adb`.
 
@@ -122,12 +122,12 @@ For a version bump, update `package.json`, `android/app/build.gradle` (`versionC
 
 ## Verification performed in this environment
 
-- `npm test`: **35 tests passed, 0 failed** (mocked mobile UI, authentication, responsive layout, loading, and native configuration checks, plus assistant authorization/rate limiting/CORS/timeouts, welcome delivery, and file MIME rules).
+- `npm test`: **43 tests passed, 0 failed** (mocked mobile UI, authentication, responsive layout, loading, and native configuration checks, plus assistant authorization/rate limiting/CORS/timeouts, welcome delivery, date handling, and file MIME rules).
 - `npm run build`: TypeScript and Vite production build passed; route-level code splitting and on-demand PDF/PPTX parser loading are enabled.
 - `npx cap sync android`: completed and found the eight intended native plugins; the synced assets match the final `dist` output apart from generated Cordova files and platform line endings.
-- Hosted run `52587795319`: `gradlew.bat :app:assembleDebug --no-daemon`, `apksigner verify`, and `aapt dump badging` all passed; artifact `18171269733` was uploaded successfully.
-- Local APK inspection confirmed a valid ZIP and CRC set, package `app.trackly.android`, name `Trackly`, version `1.0.0`/`1`, only the expected network permissions, and an `Android Debug` certificate. The APK v2 protected-content digest and RSA signature were independently verified, and the signer public key matches the certificate.
-- Local asset checks confirmed the supplied public runtime values, 36 packaged public assets, matching Capacitor configuration, and no privileged-key patterns, signing files, or broad storage permissions. The 34 non-generated public files match the local production output after normalizing Capacitor's Windows line endings; the APK additionally contains the two empty Cordova bridge stubs created by native sync.
+- Hosted run `52727475010`: `gradlew.bat :app:assembleDebug --no-daemon`, `apksigner verify`, and `aapt dump badging` all passed; artifact `18231736410` was uploaded successfully.
+- Local APK inspection confirmed a valid ZIP and CRC set, package `app.trackly.android`, name `Trackly`, version `1.0.0`/`1`, only the expected network permissions, and an `Android Debug` certificate. The APK v2 protected-content digest and RSA signature were independently verified, and the signer public key matches the certificate. The hosted APK contains 37 files under `assets/public/`.
+- The hosted build used the public runtime configuration written by the workflow. No device installation, live Supabase/Netlify/Storage/Realtime/AI/email request, or ordinary-device performance validation was performed.
 - `npm audit --summary` and `npm audit --omit=dev --summary`: each reported **0 vulnerabilities**. No `npm audit fix` was run.
 - No live Supabase/Netlify/Resend/AI requests were made by the tests.
 
