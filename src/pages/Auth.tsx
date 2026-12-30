@@ -4,6 +4,9 @@ import { Link, useLocation } from 'wouter';
 import { useAuth } from '../contexts/AuthContext';
 import { requestWelcome } from '../services/welcome';
 import { PasswordInput } from '../components/shared/PasswordInput';
+import { ChevronLeft } from '../components/shared/Icons';
+import { useGoogleAuth } from '../hooks/useGoogleAuth';
+import { consumeAuthCallbackError } from '../utils/authCallbackError';
 
 const withTimeout = <T,>(promise: Promise<T>, ms = 15000) =>
   Promise.race([
@@ -27,9 +30,11 @@ export function AuthPage({ mode }: { mode: 'sign-in' | 'sign-up' }) {
   const [confirm, setConfirm] = useState('');
   const [fullName, setFullName] = useState('');
   const [role, setRole] = useState('Student');
-  const [message, setMessage] = useState('');
-  const [messageError, setMessageError] = useState(false);
-  const [busy, setBusy] = useState<'email' | 'google' | null>(null);
+  const [callbackError] = useState(consumeAuthCallbackError);
+  const [message, setMessage] = useState(callbackError);
+  const [messageError, setMessageError] = useState(Boolean(callbackError));
+  const [busy, setBusy] = useState<'email' | null>(null);
+  const googleAuth = useGoogleAuth();
   const isSignUp = mode === 'sign-up';
 
   const showMessage = (value: string, error = true) => {
@@ -77,26 +82,18 @@ export function AuthPage({ mode }: { mode: 'sign-in' | 'sign-up' }) {
     }
   };
 
-  const google = async () => {
-    if (busy) return;
-    setBusy('google');
-    showMessage('');
-    try {
-      await withTimeout(auth.signInWithGoogle(), 12000);
-    } catch (error) {
-      showMessage(error instanceof Error ? error.message : 'Google sign-in could not start.');
-    } finally {
-      setBusy(null);
-    }
-  };
-
   return (
     <main className="auth-page">
       <section className="auth-panel">
-        <Link href="/" className="brand">
-          <img src={logo} className="brand-logo" alt="" />
-          <b>Trackly</b>
-        </Link>
+        <div className="auth-topbar">
+          <Link href="/auth-choice" className="auth-back">
+            <ChevronLeft size={20} aria-hidden="true" /> Back
+          </Link>
+          <Link href="/" className="brand auth-brand" aria-label="Trackly home">
+            <img src={logo} className="brand-logo" alt="" />
+            <b>Trackly</b>
+          </Link>
+        </div>
         <div className="auth-copy">
           <span className="eyebrow">PLAN · TRACK · ACHIEVE</span>
           <h1 className="serif">
@@ -111,14 +108,19 @@ export function AuthPage({ mode }: { mode: 'sign-in' | 'sign-up' }) {
         <button
           className="btn btn-google"
           type="button"
-          disabled={!auth.configured || busy !== null}
-          onClick={() => void google()}
+          disabled={!auth.configured || busy !== null || googleAuth.busy}
+          onClick={() => void googleAuth.signIn()}
         >
           <span className="google-dot" aria-hidden="true">
             G
           </span>
-          {busy === 'google' ? 'Opening Google…' : 'Continue with Google'}
+          {googleAuth.busy ? 'Opening Google…' : 'Continue with Google'}
         </button>
+        {googleAuth.error && (
+          <p className="form-message" data-tone="error" role="alert">
+            {googleAuth.error}
+          </p>
+        )}
         <div className="auth-divider">
           <span />
           or continue with email

@@ -1,5 +1,6 @@
 import { Capacitor } from '@capacitor/core';
 import { getPublicConfig } from './publicConfig';
+import { getAuthRedirectUrlForPlatform, type AuthRedirectPath } from '../utils/authRedirect';
 
 export type NetlifyFunctionName = 'assistant' | 'welcome';
 
@@ -39,12 +40,12 @@ export function getNetlifyFunctionUrl(name: NetlifyFunctionName): string {
 }
 
 /** Supabase redirect allowlists need the exact web or custom-scheme callback. */
-export function getAuthRedirectUrl(path: '/app' | '/reset-password'): string {
-  if (!isNativePlatform()) {
-    if (typeof window === 'undefined') return path;
-    return new URL(path, window.location.origin).toString();
-  }
-  return `trackly://auth${path}`;
+export function getAuthRedirectUrl(path: AuthRedirectPath): string {
+  return getAuthRedirectUrlForPlatform(
+    isNativePlatform(),
+    typeof window === 'undefined' ? undefined : window.location.origin,
+    path,
+  );
 }
 
 /** Open a user-requested external link without sending it through the WebView. */

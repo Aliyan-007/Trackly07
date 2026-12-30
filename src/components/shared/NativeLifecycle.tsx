@@ -3,7 +3,6 @@ import type { PluginListenerHandle } from '@capacitor/core';
 import { Keyboard } from '@capacitor/keyboard';
 import { Network } from '@capacitor/network';
 import { SplashScreen } from '@capacitor/splash-screen';
-import { StatusBar, Style } from '@capacitor/status-bar';
 import { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'wouter';
 import { getAccessToken } from '../../services/authToken';
@@ -16,6 +15,7 @@ export function NativeLifecycle() {
   const locationRef = useRef(location);
   const navigateRef = useRef(navigate);
   const [networkNotice, setNetworkNotice] = useState('');
+  const [coldStartReady, setColdStartReady] = useState(false);
   const { loading, sessionError } = useAuth();
 
   useEffect(() => {
@@ -28,6 +28,7 @@ export function NativeLifecycle() {
     const viewport = window.visualViewport;
     if (!viewport) return;
     let restingHeight = window.innerHeight;
+    let previousWidth = window.innerWidth;
 
     const updateHeight = () => {
       document.documentElement.style.setProperty(
@@ -37,7 +38,15 @@ export function NativeLifecycle() {
     };
     const update = () => {
       updateHeight();
-      if (isNativePlatform()) return;
+      // A keyboard changes height without a large width change. Rotation and
+      // desktop resizing do change width and must not be mistaken for a keyboard.
+      const layoutChanged = Math.abs(viewport.width - previousWidth) > 120;
+      previousWidth = viewport.width;
+      if (layoutChanged) {
+        restingHeight = viewport.height;
+        document.body.classList.remove('keyboard-open');
+      }
+      if (isNativePlatform() || layoutChanged) return;
       const active = document.activeElement;
       const editing =
         active instanceof HTMLElement &&
@@ -48,7 +57,11 @@ export function NativeLifecycle() {
         return;
       }
       const keyboardOpen = viewport.height < restingHeight - 120;
+      const wasKeyboardOpen = document.body.classList.contains('keyboard-open');
       document.body.classList.toggle('keyboard-open', keyboardOpen);
+      if (keyboardOpen && !wasKeyboardOpen && active.closest('.auth-page')) {
+        active.scrollIntoView({ block: 'center', behavior: 'auto' });
+      }
       if (!keyboardOpen) restingHeight = viewport.height;
     };
 
@@ -66,11 +79,18 @@ export function NativeLifecycle() {
     };
   }, []);
 
-  // The native splash remains visible until real session initialization settles.
   useEffect(() => {
-    if (!isAndroidPlatform() || loading) return;
+    const complete = () => setColdStartReady(true);
+    window.addEventListener('trackly:cold-start-complete', complete);
+    return () => window.removeEventListener('trackly:cold-start-complete', complete);
+  }, []);
+
+  // Keep the existing native splash up through both real session restoration and
+  // the one React logo transition. Warm starts skip the transition and reveal promptly.
+  useEffect(() => {
+    if (!isAndroidPlatform() || loading || !coldStartReady) return;
     void SplashScreen.hide().catch(() => undefined);
-  }, [loading, sessionError]);
+  }, [loading, sessionError, coldStartReady]);
 
   useEffect(() => {
     if (!isNativePlatform()) return;
@@ -96,11 +116,6 @@ export function NativeLifecycle() {
         // Optional native capabilities must not disable the web app.
       }
     };
-
-    if (isAndroidPlatform()) {
-      void StatusBar.setStyle({ style: Style.Dark }).catch(() => undefined);
-      void StatusBar.setBackgroundColor({ color: '#fbfbfa' }).catch(() => undefined);
-    }
 
     const revealActiveField = () => {
       document.body.classList.add('keyboard-open');
@@ -156,12 +171,12 @@ export function NativeLifecycle() {
           const current = locationRef.current;
           if (current === '/' || current === '/app') {
             void App.exitApp();
-          } else if (
-            current === '/sign-in' ||
-            current === '/sign-up' ||
-            current === '/reset-password'
-          ) {
+          } else if (current === '/auth-choice' || current === '/how-it-works') {
             navigateRef.current('/');
+          } else if (current === '/sign-in' || current === '/sign-up') {
+            navigateRef.current('/auth-choice');
+          } else if (current === '/reset-password') {
+            navigateRef.current('/sign-in');
           } else {
             navigateRef.current('/app');
           }

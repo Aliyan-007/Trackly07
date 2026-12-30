@@ -2,14 +2,16 @@ import { useEffect, useState } from 'react';
 import { Link } from 'wouter';
 import { useAuth } from '../contexts/AuthContext';
 import { PasswordInput } from '../components/shared/PasswordInput';
+import { consumeAuthCallbackError } from '../utils/authCallbackError';
 
 export function ResetPassword() {
   const { sendPasswordReset, updatePassword, configured } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [reset, setReset] = useState(false);
-  const [message, setMessage] = useState('');
-  const [messageError, setMessageError] = useState(false);
+  const [callbackError] = useState(consumeAuthCallbackError);
+  const [message, setMessage] = useState(callbackError);
+  const [messageError, setMessageError] = useState(Boolean(callbackError));
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {

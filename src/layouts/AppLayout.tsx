@@ -1,5 +1,5 @@
 import logo from '../assets/trackly-logo.png';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { useCloudSync } from '../contexts/CloudSync';
 import { CloudNotice } from '../components/shared/Feedback';
@@ -17,6 +17,7 @@ import {
   Sparkles,
   MoreHorizontal,
   LogOut,
+  ChevronLeft,
 } from '../components/shared/Icons';
 import { Modal } from '../components/ui/Modal';
 
@@ -36,8 +37,9 @@ const primaryNav = [nav[0], nav[1], nav[2]];
 const moreNav = [...nav.slice(3), settingsNav];
 
 export function AppLayout({ children }: { children: ReactNode }) {
-  const [location] = useLocation();
+  const [location, navigate] = useLocation();
   const [moreOpen, setMoreOpen] = useState(false);
+  const navigationStack = useRef<string[]>([location]);
   const { user, signOut } = useAuth();
   const { error: cloudError, online, status: cloudStatus, retry } = useCloudSync();
   const displayName =
@@ -45,8 +47,50 @@ export function AppLayout({ children }: { children: ReactNode }) {
 
   useEffect(() => setMoreOpen(false), [location]);
 
+  useEffect(() => {
+    const stack = navigationStack.current;
+    if (stack[stack.length - 1] !== location) stack.push(location);
+  }, [location]);
+
+  const goBack = () => {
+    const stack = navigationStack.current;
+    if (stack.length > 1) {
+      stack.pop();
+      navigate(stack[stack.length - 1] || '/app');
+    } else {
+      navigationStack.current = ['/app'];
+      navigate('/app');
+    }
+  };
+
   return (
     <div className="app-shell">
+      <header className="mobile-app-header">
+        {location === '/app' ? (
+          <span className="mobile-header-spacer" aria-hidden="true" />
+        ) : (
+          <button
+            type="button"
+            className="icon-button mobile-back-button"
+            aria-label="Back"
+            onClick={goBack}
+          >
+            <ChevronLeft size={23} aria-hidden="true" />
+          </button>
+        )}
+        <Link href="/app" className="mobile-header-brand" aria-label="Trackly dashboard">
+          <img src={logo} className="brand-logo" alt="" />
+          <b>Trackly</b>
+        </Link>
+        <Link
+          href="/settings"
+          className="icon-button mobile-settings-button"
+          aria-label="Settings"
+        >
+          <Settings size={21} aria-hidden="true" />
+        </Link>
+      </header>
+
       <aside className="desktop-sidebar">
         <Link href="/app" className="sidebar-brand">
           <img src={logo} className="brand-logo" alt="Trackly logo" />

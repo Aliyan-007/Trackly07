@@ -2,6 +2,10 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import type { User } from '@supabase/supabase-js';
 import { getAuthRedirectUrl, isNativePlatform, openExternalUrl } from '../services/platform';
 import { supabase, isSupabaseConfigured } from '../services/supabase';
+import {
+  clearPendingNativeOAuthFlow,
+  rememberNativeOAuthFlow,
+} from '../utils/nativeOAuthFlow';
 
 export type SignUpResult = {
   error: string | null;
@@ -113,17 +117,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         signInWithGoogle: async () => {
           if (!supabase) throw new Error('Supabase is not configured.');
           const native = isNativePlatform();
+          const redirectTo = getAuthRedirectUrl('/app');
           const { data, error: oauthError } = await supabase.auth.signInWithOAuth({
             provider: 'google',
             options: {
-              redirectTo: getAuthRedirectUrl('/app'),
+              redirectTo,
               skipBrowserRedirect: native,
             },
           });
           if (oauthError) throw oauthError;
           if (native) {
             if (!data.url) throw new Error('Google sign-in could not start. Please try again.');
-            await openExternalUrl(data.url);
+            // Keep the exact custom-scheme redirect allow-list entry intact. The
+            // flow selector is correlated locally instead of appending a query
+            // parameter that exact Supabase allow-list entries would reject.
+            rememberNativeOAuthFlow(data.flowId ?? null, redirectTo);
+            if (typeof window !== 'undefined') {
+              window.dispatchEvent(new Event('trackly:native-oauth-started'));
+            }
+            try {
+              await openExternalUrl(data.url);
+            } catch (cause) {
+              clearPendingNativeOAuthFlow();
+              if (typeof window !== 'undefined') {
+                window.dispatchEvent(new Event('trackly:native-auth-error'));
+              }
+              throw cause;
+            }
           }
         },
         signIn: async (email, password) => {
@@ -176,6 +196,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           try {
             await supabase?.auth.signOut();
           } finally {
+            clearPendingNativeOAuthFlow();
             setUser(null);
           }
         },

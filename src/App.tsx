@@ -2,6 +2,8 @@ import type { ReactNode } from 'react';
 import { lazy, Suspense, useEffect } from 'react';
 import { Route, Switch, Redirect } from 'wouter';
 import { Landing } from './pages/Landing';
+import { AuthChoice } from './pages/AuthChoice';
+import { HowItWorks } from './pages/HowItWorks';
 import { AuthPage } from './pages/Auth';
 import { ResetPassword } from './pages/ResetPassword';
 import { AppLayout } from './layouts/AppLayout';
@@ -11,6 +13,10 @@ import type { AppTheme } from './themes/themeConfig';
 import { CloudSync } from './contexts/CloudSync';
 import { NativeAuth } from './components/shared/NativeAuth';
 import { NativeLifecycle } from './components/shared/NativeLifecycle';
+import { ColdStartGate } from './components/shared/ColdStartGate';
+import { WebAuthCallback } from './components/shared/WebAuthCallback';
+import { StatusBar, Style } from '@capacitor/status-bar';
+import { isAndroidPlatform } from './services/platform';
 import { StartupScreen, SkeletonBlock } from './components/shared/Feedback';
 
 const Dashboard = lazy(() =>
@@ -53,10 +59,27 @@ function Workspace({ children }: { children: ReactNode }) {
   if (configured && !user) return <Redirect to="/sign-in" />;
   return <AppLayout>{children}</AppLayout>;
 }
+function isLightColor(value: string): boolean {
+  const hex = value.trim().replace(/^#/, '');
+  if (!/^([\da-f]{3}|[\da-f]{6})$/i.test(hex)) return true;
+  const full = hex.length === 3 ? [...hex].map((part) => part + part).join('') : hex;
+  const red = parseInt(full.slice(0, 2), 16);
+  const green = parseInt(full.slice(2, 4), 16);
+  const blue = parseInt(full.slice(4, 6), 16);
+  return (0.2126 * red + 0.7152 * green + 0.0722 * blue) / 255 > 0.5;
+}
+
 function Theme() {
   const theme = useTracklyStore((state) => state.preferences.theme);
   useEffect(() => {
     document.documentElement.dataset.theme = theme as AppTheme;
+    if (!isAndroidPlatform()) return;
+    const styles = getComputedStyle(document.documentElement);
+    const background = styles.getPropertyValue('--t-bg').trim() || '#fbfbfa';
+    void StatusBar.setBackgroundColor({ color: background }).catch(() => undefined);
+    void StatusBar.setStyle({
+      style: isLightColor(background) ? Style.Dark : Style.Light,
+    }).catch(() => undefined);
   }, [theme]);
   return null;
 }
@@ -75,6 +98,8 @@ function Routes() {
         >
           <Switch>
             <Route path="/" component={Landing} />
+            <Route path="/auth-choice" component={AuthChoice} />
+            <Route path="/how-it-works" component={HowItWorks} />
             <Route path="/sign-in">{() => <AuthPage mode="sign-in" />}</Route>
             <Route path="/sign-up">{() => <AuthPage mode="sign-up" />}</Route>
             <Route path="/reset-password" component={ResetPassword} />
@@ -160,6 +185,8 @@ export default function App() {
     <AuthProvider>
       <NativeLifecycle />
       <NativeAuth />
+      <ColdStartGate />
+      <WebAuthCallback />
       <Routes />
     </AuthProvider>
   );

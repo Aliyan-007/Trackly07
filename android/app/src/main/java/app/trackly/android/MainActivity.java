@@ -1,7 +1,7 @@
 package app.trackly.android;
 
-import android.graphics.Color;
 import android.os.Bundle;
+import android.view.View;
 import android.view.Window;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
@@ -22,12 +22,17 @@ public class MainActivity extends BridgeActivity {
 
     private void configureSystemBars() {
         Window window = getWindow();
-        int background = Color.parseColor("#FBFBFA");
-        window.setStatusBarColor(background);
-        window.setNavigationBarColor(background);
+        // Reapply the colors supplied by Capacitor/theme instead of a hardcoded value.
+        window.setStatusBarColor(window.getStatusBarColor());
+        window.setNavigationBarColor(window.getNavigationBarColor());
         WindowInsetsControllerCompat controller =
                 WindowCompat.getInsetsController(window, window.getDecorView());
-        controller.setAppearanceLightStatusBars(true);
-        controller.setAppearanceLightNavigationBars(true);
+        int visibility = window.getDecorView().getSystemUiVisibility();
+        // Capacitor and the React theme own the colors. Preserve their contrast
+        // choices when Android resumes the activity instead of forcing light bars.
+        controller.setAppearanceLightStatusBars(
+                (visibility & View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR) != 0);
+        controller.setAppearanceLightNavigationBars(
+                (visibility & View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR) != 0);
     }
 }

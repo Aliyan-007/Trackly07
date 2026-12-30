@@ -29,13 +29,62 @@ const features = [
 export function Landing() {
   return (
     <div className="landing-page">
+      <section className="mobile-intro" aria-labelledby="mobile-intro-title">
+        <div className="mobile-intro-brand">
+          <img src={logo} className="mobile-intro-logo" alt="Trackly logo" />
+          <span>Trackly</span>
+        </div>
+        <span className="pill">Made for academic life</span>
+        <h1 id="mobile-intro-title" className="serif">
+          A quieter way to keep up.
+        </h1>
+        <p>
+          Trackly brings your schedule, coursework, habits, and progress into one considered
+          space—so your attention can stay on learning.
+        </p>
+        <div className="mobile-intro-actions">
+          <Link href="/auth-choice" className="btn btn-primary">
+            Start planning <ChevronRight size={18} aria-hidden="true" />
+          </Link>
+          <Link href="/how-it-works" className="btn btn-soft">
+            See how it works
+          </Link>
+        </div>
+        <div className="card mobile-intro-preview" aria-label="A calmer study day preview">
+          <div className="mobile-intro-preview-heading">
+            <span className="eyebrow">TODAY</span>
+            <b>One thing at a time.</b>
+          </div>
+          <div className="mobile-intro-preview-row">
+            <span className="preview-dot preview-dot-one" />
+            <div>
+              <b>Calculus II</b>
+              <small>9:00 · Hall B</small>
+            </div>
+            <span className="pill">Next class</span>
+          </div>
+          <div className="mobile-intro-preview-row">
+            <span className="preview-dot preview-dot-two" />
+            <div>
+              <b>Finish reading</b>
+              <small>Cognitive science · Today</small>
+            </div>
+            <CheckSquare size={19} aria-hidden="true" />
+          </div>
+          <div className="mobile-intro-preview-footer">
+            <span>Small steps, kept together.</span>
+            <ChartNoAxesCombined size={18} aria-hidden="true" />
+          </div>
+        </div>
+      </section>
+
       <header className="landing-header">
         <Link href="/" className="brand" aria-label="Trackly home">
           <img src={logo} className="brand-logo" alt="" />
           <b>Trackly</b>
         </Link>
         <nav className="landing-nav hide-mobile" aria-label="Landing navigation">
-          <a href="#how">How it works</a>
+          <Link href="/how-it-works">How it works</Link>
           <a href="#features">Features</a>
           <a href="#faq">FAQ</a>
         </nav>
@@ -52,12 +101,12 @@ export function Landing() {
           space—so your attention can stay on learning.
         </p>
         <div className="landing-hero-actions">
-          <Link href="/sign-up" className="btn btn-primary">
+          <Link href="/auth-choice" className="btn btn-primary">
             Start planning <ChevronRight size={17} />
           </Link>
-          <a href="#features" className="btn btn-soft">
+          <Link href="/how-it-works" className="btn btn-soft">
             See how it works
-          </a>
+          </Link>
         </div>
       </section>
 
@@ -125,7 +174,7 @@ export function Landing() {
       <section id="faq" className="landing-faq">
         <h2 className="serif">Start with a clearer week.</h2>
         <p className="muted">A single place for the plans you want to keep.</p>
-        <Link href="/sign-up" className="btn btn-primary">
+        <Link href="/auth-choice" className="btn btn-primary">
           Create your workspace
         </Link>
       </section>

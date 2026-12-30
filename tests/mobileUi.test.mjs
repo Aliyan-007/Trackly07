@@ -7,6 +7,7 @@ import {
 } from '../src/utils/nativeAuthCallback.ts';
 import {
   TARGET_PHONE_WIDTHS,
+  TARGET_VIEWPORT_WIDTHS,
   hasAccessibleTouchTarget,
   hasUnintendedOverflow,
   isCompactCalendar,
@@ -109,9 +110,10 @@ test('mocked auth failures become safe retryable errors', async () => {
   );
 });
 
-test('responsive contract covers every requested phone width and touch target', () => {
+test('responsive contract covers every requested viewport width and touch target', () => {
   assert.deepEqual([...TARGET_PHONE_WIDTHS], [320, 360, 375, 390, 412, 430]);
-  for (const width of TARGET_PHONE_WIDTHS) assert.equal(isCompactCalendar(width), true);
+  assert.deepEqual([...TARGET_VIEWPORT_WIDTHS], [320, 360, 375, 390, 393, 412, 430, 600, 768, 1024]);
+  for (const width of TARGET_VIEWPORT_WIDTHS) assert.equal(isCompactCalendar(width), true);
   assert.equal(isCompactCalendar(1024), true);
   assert.equal(isCompactCalendar(1440), false);
   assert.equal(hasAccessibleTouchTarget(48), true);
@@ -138,6 +140,8 @@ test('all registered routes and shared loading states remain present', () => {
   const app = read('src/App.tsx');
   for (const route of [
     '/',
+    '/auth-choice',
+    '/how-it-works',
     '/sign-in',
     '/sign-up',
     '/reset-password',
@@ -176,7 +180,7 @@ test('native launch and auth configuration preserve secure deep links', () => {
   const capacitor = read('capacitor.config.ts');
   const lifecycle = read('src/components/shared/NativeLifecycle.tsx');
   const manifest = read('android/app/src/main/AndroidManifest.xml');
-  const platform = read('src/services/platform.ts');
+  const redirect = read('src/utils/authRedirect.ts');
   assert.match(capacitor, /launchAutoHide: false/);
   assert.match(capacitor, /androidScaleType: 'CENTER'/);
   assert.match(capacitor, /launchShowDuration: 0/);
@@ -184,6 +188,9 @@ test('native launch and auth configuration preserve secure deep links', () => {
   assert.match(lifecycle, /loading/);
   assert.match(manifest, /android:windowSoftInputMode="adjustResize"/);
   assert.equal((manifest.match(/android:scheme="trackly"/g) || []).length, 1);
-  assert.match(platform, /trackly:\/\/auth\$\{path\}/);
+  assert.match(redirect, /NATIVE_AUTH_REDIRECT_BASE = 'trackly:\/\/auth'/);
+  assert.match(redirect, /url\.protocol === 'trackly:'/);
   assert.match(read('src/components/shared/PasswordInput.tsx'), /Show|Hide/);
+  assert.match(read('src/App.tsx'), /StatusBar\.setStyle/);
+  assert.doesNotMatch(lifecycle, /StatusBar\.setStyle/);
 });
