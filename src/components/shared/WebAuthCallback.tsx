@@ -20,10 +20,10 @@ function readCallback(): CallbackDetails | null {
   });
   const hasCallback = Boolean(
     params.get('code') ||
-      params.get('access_token') ||
-      params.get('token_hash') ||
-      params.get('error') ||
-      params.get('error_description'),
+    params.get('access_token') ||
+    params.get('token_hash') ||
+    params.get('error') ||
+    params.get('error_description'),
   );
   if (!hasCallback) return null;
 
@@ -73,7 +73,7 @@ export function WebAuthCallback() {
     navigate(details.destination);
   }, [active, loading, navigate, sessionError, user]);
 
-  if (!active || !callback.current) return null;
+  if (!active || !callback.current || loading || sessionError) return null;
   if (error) {
     return (
       <div className="startup-screen web-auth-callback" role="alert">

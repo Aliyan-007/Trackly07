@@ -4,6 +4,7 @@
     <color name="colorPrimaryDark">#FBFBFA</color>
     <color name="colorAccent">#FF5A1F</color>
     <color name="trackly_background">#FBFBFA</color>
+    <color name="trackly_startup_background">#000000</color>
     <color name="trackly_surface">#FFFFFF</color>
     <color name="trackly_ink">#181817</color>
     <color name="trackly_accent">#FF5A1F</color>

@@ -299,8 +299,12 @@
     flex: 0 0 auto;
     border-radius: 50%;
   }
-  .preview-dot-one { background: #6366f1; }
-  .preview-dot-two { background: #54a580; }
+  .preview-dot-one {
+    background: #6366f1;
+  }
+  .preview-dot-two {
+    background: #54a580;
+  }
   .mobile-intro-preview-footer {
     display: flex;
     align-items: center;
@@ -361,6 +365,7 @@
   }
   .mobile-header-brand {
     display: inline-flex;
+    min-height: 48px;
     align-items: center;
     gap: 8px;
     min-width: 0;
@@ -379,7 +384,9 @@
     height: 48px;
     flex: 0 0 48px;
   }
-  .mobile-header-spacer { display: block; }
+  .mobile-header-spacer {
+    display: block;
+  }
   .mobile-back-button,
   .mobile-settings-button {
     display: grid;
@@ -430,7 +437,9 @@
   font-size: 20px;
   font-weight: 800;
   transform: translateY(0) scale(1);
-  transition: transform 240ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 220ms ease;
+  transition:
+    transform 240ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    opacity 220ms ease;
 }
 .cold-start-brand img {
   width: 88px;
@@ -452,65 +461,210 @@
     padding-right: 14px;
     padding-left: 14px;
   }
-  .topbar-spacer { width: 58px; flex-basis: 58px; }
-  .screen-brand b { font-size: 15px; }
-  .auth-choice-content { padding-top: 24px; }
-  .auth-choice-mark { width: 76px; height: 76px; margin-bottom: 22px; border-radius: 20px; }
-  .auth-choice-mark img { width: 56px; height: 56px; }
-  .auth-choice-content h1 { font-size: 34px; }
-  .auth-choice-copy { font-size: 15px; }
-  .auth-choice-actions { margin-top: 26px; }
-  .how-it-works-content { padding-top: 22px; }
-  .how-it-works-content h1 { font-size: 36px; }
-  .how-it-works-lead { font-size: 15px; }
-  .how-it-works-steps { margin: 24px 0; }
-  .how-it-works-step { grid-template-columns: 28px 38px minmax(0, 1fr); gap: 9px; padding: 15px; }
-  .how-it-works-step .feature-icon { width: 38px; height: 38px; }
-  .mobile-intro { justify-content: flex-start; padding-top: calc(30px + env(safe-area-inset-top)); }
-  .mobile-intro-brand { margin-bottom: 34px; }
-  .mobile-intro h1 { font-size: clamp(39px, 12vw, 52px); }
-  .mobile-intro > p { font-size: 16px; }
-  .mobile-intro-preview { margin-top: 28px; }
-  .auth-panel { width: 100%; }
-  .auth-topbar { margin-bottom: 16px; }
-  .auth-brand .brand-logo { width: 30px; height: 30px; }
+  .topbar-spacer {
+    width: 58px;
+    flex-basis: 58px;
+  }
+  .screen-brand b {
+    font-size: 15px;
+  }
+  .auth-choice-content {
+    padding-top: 24px;
+  }
+  .auth-choice-mark {
+    width: 76px;
+    height: 76px;
+    margin-bottom: 22px;
+    border-radius: 20px;
+  }
+  .auth-choice-mark img {
+    width: 56px;
+    height: 56px;
+  }
+  .auth-choice-content h1 {
+    font-size: 34px;
+  }
+  .auth-choice-copy {
+    font-size: 15px;
+  }
+  .auth-choice-actions {
+    margin-top: 26px;
+  }
+  .how-it-works-content {
+    padding-top: 22px;
+  }
+  .how-it-works-content h1 {
+    font-size: 36px;
+  }
+  .how-it-works-lead {
+    font-size: 15px;
+  }
+  .how-it-works-steps {
+    margin: 24px 0;
+  }
+  .how-it-works-step {
+    grid-template-columns: 28px 38px minmax(0, 1fr);
+    gap: 9px;
+    padding: 15px;
+  }
+  .how-it-works-step .feature-icon {
+    width: 38px;
+    height: 38px;
+  }
+  .mobile-intro {
+    justify-content: flex-start;
+    padding-top: calc(30px + env(safe-area-inset-top));
+  }
+  .mobile-intro-brand {
+    margin-bottom: 34px;
+  }
+  .mobile-intro h1 {
+    font-size: clamp(39px, 12vw, 52px);
+  }
+  .mobile-intro > p {
+    font-size: 16px;
+  }
+  .mobile-intro-preview {
+    margin-top: 28px;
+  }
+  .auth-panel {
+    width: 100%;
+  }
+  .auth-topbar {
+    margin-bottom: 16px;
+  }
+  .auth-brand .brand-logo {
+    width: 30px;
+    height: 30px;
+  }
 }
 
 @media (max-width: 390px) {
-  .screen-back span { display: none; }
-  .topbar-spacer { width: 48px; flex-basis: 48px; }
-  .mobile-intro { padding-right: 18px; padding-left: 18px; }
-  .mobile-intro h1 { font-size: 39px; }
-  .mobile-intro-preview { padding: 15px; }
-  .mobile-intro-preview-row .pill { display: none; }
-  .auth-choice-content, .how-it-works-content { padding-right: 18px; padding-left: 18px; }
+  .screen-back span {
+    display: none;
+  }
+  .topbar-spacer {
+    width: 48px;
+    flex-basis: 48px;
+  }
+  .mobile-intro {
+    padding-right: 18px;
+    padding-left: 18px;
+  }
+  .mobile-intro h1 {
+    font-size: 39px;
+  }
+  .mobile-intro-preview {
+    padding: 15px;
+  }
+  .mobile-intro-preview-row .pill {
+    display: none;
+  }
+  .auth-choice-content,
+  .how-it-works-content {
+    padding-right: 18px;
+    padding-left: 18px;
+  }
 }
 
 @media (max-height: 600px) and (orientation: landscape) {
-  .app-screen-topbar { min-height: 58px; padding-top: 8px; padding-bottom: 8px; }
-  .auth-choice-content { padding-top: 8px; padding-bottom: 20px; }
-  .auth-choice-mark { width: 58px; height: 58px; margin-bottom: 12px; border-radius: 16px; }
-  .auth-choice-mark img { width: 44px; height: 44px; }
-  .auth-choice-content h1 { margin-top: 6px; font-size: 30px; }
-  .auth-choice-copy { font-size: 14px; line-height: 1.45; }
-  .auth-choice-actions { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 18px; }
-  .auth-choice-actions .btn { min-height: 48px; padding: 8px; font-size: 12px; }
-  .auth-choice-footnote { margin-top: 16px; }
-  .how-it-works-content { padding-top: 8px; }
-  .how-it-works-content h1 { font-size: 30px; }
-  .how-it-works-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 18px 0; }
-  .how-it-works-step { grid-template-columns: minmax(0, 1fr); text-align: center; }
-  .how-step-number, .how-it-works-step .feature-icon { margin: 0 auto; }
-  .how-it-works-step p { font-size: 12px; }
-  .how-it-works-cta { min-height: 48px; }
-  .mobile-intro { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-content: center; column-gap: 24px; }
-  .mobile-intro-brand { grid-column: 1; margin-bottom: 12px; }
-  .mobile-intro > .pill { grid-column: 1; }
-  .mobile-intro h1 { grid-column: 1; font-size: 36px; }
-  .mobile-intro > p { grid-column: 1; font-size: 14px; }
-  .mobile-intro-actions { grid-column: 1; margin-top: 16px; }
-  .mobile-intro-preview { grid-column: 2; grid-row: 1 / span 6; margin-top: 0; }
-  .cold-start-brand img { width: 64px; height: 64px; }
+  .app-screen-topbar {
+    min-height: 58px;
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+  .auth-choice-content {
+    padding-top: 8px;
+    padding-bottom: 20px;
+  }
+  .auth-choice-mark {
+    width: 58px;
+    height: 58px;
+    margin-bottom: 12px;
+    border-radius: 16px;
+  }
+  .auth-choice-mark img {
+    width: 44px;
+    height: 44px;
+  }
+  .auth-choice-content h1 {
+    margin-top: 6px;
+    font-size: 30px;
+  }
+  .auth-choice-copy {
+    font-size: 14px;
+    line-height: 1.45;
+  }
+  .auth-choice-actions {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    margin-top: 18px;
+  }
+  .auth-choice-actions .btn {
+    min-height: 48px;
+    padding: 8px;
+    font-size: 12px;
+  }
+  .auth-choice-footnote {
+    margin-top: 16px;
+  }
+  .how-it-works-content {
+    padding-top: 8px;
+  }
+  .how-it-works-content h1 {
+    font-size: 30px;
+  }
+  .how-it-works-steps {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    margin: 18px 0;
+  }
+  .how-it-works-step {
+    grid-template-columns: minmax(0, 1fr);
+    text-align: center;
+  }
+  .how-step-number,
+  .how-it-works-step .feature-icon {
+    margin: 0 auto;
+  }
+  .how-it-works-step p {
+    font-size: 12px;
+  }
+  .how-it-works-cta {
+    min-height: 48px;
+  }
+  .mobile-intro {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-content: center;
+    column-gap: 24px;
+  }
+  .mobile-intro-brand {
+    grid-column: 1;
+    margin-bottom: 12px;
+  }
+  .mobile-intro > .pill {
+    grid-column: 1;
+  }
+  .mobile-intro h1 {
+    grid-column: 1;
+    font-size: 36px;
+  }
+  .mobile-intro > p {
+    grid-column: 1;
+    font-size: 14px;
+  }
+  .mobile-intro-actions {
+    grid-column: 1;
+    margin-top: 16px;
+  }
+  .mobile-intro-preview {
+    grid-column: 2;
+    grid-row: 1 / span 6;
+    margin-top: 0;
+  }
+  .cold-start-brand img {
+    width: 64px;
+    height: 64px;
+  }
 }
 
 @media (max-width: 900px) {

@@ -268,7 +268,11 @@ export const useTracklyStore = create<State>()(
         set((s) => ({ schedule: s.schedule.filter((item) => item.id !== id) })),
       setPreferences: (p) => set((s) => ({ preferences: { ...s.preferences, ...p } })),
       reset: () =>
-        set({ tasks: createSeedTasks(), habits: createSeedHabits(), schedule: createSeedSchedule() }),
+        set({
+          tasks: createSeedTasks(),
+          habits: createSeedHabits(),
+          schedule: createSeedSchedule(),
+        }),
       hydrate: (data) => {
         if (!data || typeof data !== 'object') return;
         applyingRemoteHydration = true;
@@ -278,9 +282,7 @@ export const useTracklyStore = create<State>()(
             ...(Array.isArray(data.habits) ? { habits: data.habits } : {}),
             ...(Array.isArray(data.schedule) ? { schedule: data.schedule } : {}),
             ...(Array.isArray(data.notes) ? { notes: data.notes } : {}),
-            ...(Array.isArray(data.journalEntries)
-              ? { journalEntries: data.journalEntries }
-              : {}),
+            ...(Array.isArray(data.journalEntries) ? { journalEntries: data.journalEntries } : {}),
             preferences: normalizePreferences(data.preferences || current.preferences),
           }));
         } finally {
@@ -300,7 +302,9 @@ export const useTracklyStore = create<State>()(
         preferences: s.preferences,
       }),
       merge: (persisted, current) => {
-        const saved = (persisted && typeof persisted === 'object' ? persisted : {}) as Partial<State>;
+        const saved = (
+          persisted && typeof persisted === 'object' ? persisted : {}
+        ) as Partial<State>;
         return {
           ...current,
           ownerId: typeof saved.ownerId === 'string' ? saved.ownerId : current.ownerId,

@@ -18,16 +18,8 @@ const reminderLabels: Record<string, string> = {
 };
 
 export function Settings() {
-  const {
-    preferences,
-    setPreferences,
-    tasks,
-    habits,
-    schedule,
-    notes,
-    journalEntries,
-    reset,
-  } = useTracklyStore();
+  const { preferences, setPreferences, tasks, habits, schedule, notes, journalEntries, reset } =
+    useTracklyStore();
   const { user, updateProfile, signOut, configured } = useAuth();
   const { status } = useCloudSync();
   const [editing, setEditing] = useState(false);
@@ -123,9 +115,7 @@ export function Settings() {
               <input
                 type="checkbox"
                 checked={preferences.weekStartsMonday}
-                onChange={(event) =>
-                  setPreferences({ weekStartsMonday: event.target.checked })
-                }
+                onChange={(event) => setPreferences({ weekStartsMonday: event.target.checked })}
               />
             </label>
           </section>

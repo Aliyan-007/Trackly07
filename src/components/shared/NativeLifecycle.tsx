@@ -31,10 +31,7 @@ export function NativeLifecycle() {
     let previousWidth = window.innerWidth;
 
     const updateHeight = () => {
-      document.documentElement.style.setProperty(
-        '--app-viewport-height',
-        `${viewport.height}px`,
-      );
+      document.documentElement.style.setProperty('--app-viewport-height', `${viewport.height}px`);
     };
     const update = () => {
       updateHeight();
@@ -49,8 +46,7 @@ export function NativeLifecycle() {
       if (isNativePlatform() || layoutChanged) return;
       const active = document.activeElement;
       const editing =
-        active instanceof HTMLElement &&
-        ['INPUT', 'TEXTAREA', 'SELECT'].includes(active.tagName);
+        active instanceof HTMLElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(active.tagName);
       if (!editing) {
         restingHeight = viewport.height;
         document.body.classList.remove('keyboard-open');

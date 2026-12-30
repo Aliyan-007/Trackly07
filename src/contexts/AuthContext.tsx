@@ -9,6 +9,41 @@ import {
 import { supabase, isSupabaseConfigured } from '../services/supabase';
 import { authDiagnostic } from '../utils/authDiagnostics';
 import { clearPendingNativeOAuthFlow, rememberNativeOAuthFlow } from '../utils/nativeOAuthFlow';
+import { rememberAuthCallbackError } from '../utils/authCallbackError';
+
+const INVALID_SESSION_MESSAGE =
+  'Your session is invalid or has been revoked. Please sign in again.';
+const SESSION_REQUEST_TIMEOUT_MS = 12000;
+
+type AuthFailure = { name?: unknown; status?: unknown; message?: unknown };
+
+/** Network and server outages must not discard an otherwise usable offline session. */
+function isRetryableSessionValidationError(cause: unknown): boolean {
+  const error = cause as AuthFailure | null;
+  const status = typeof error?.status === 'number' ? error.status : null;
+  return (
+    error?.name === 'AuthRetryableFetchError' ||
+    error?.name === 'AuthUnknownError' ||
+    status === 0 ||
+    (status !== null && status >= 500) ||
+    error?.message === 'Session restoration took too long. Check your connection and try again.'
+  );
+}
+
+/** Bound each auth request so a stalled WebView cannot leave startup pending forever. */
+function withSessionDeadline<T>(operation: Promise<T>): Promise<T> {
+  let timer: number | undefined;
+  const deadline = new Promise<never>((_, reject) => {
+    timer = window.setTimeout(() => {
+      const error = new Error(
+        'Session restoration took too long. Check your connection and try again.',
+      );
+      error.name = 'AuthRetryableFetchError';
+      reject(error);
+    }, SESSION_REQUEST_TIMEOUT_MS);
+  });
+  return Promise.race([operation, deadline]).finally(() => window.clearTimeout(timer));
+}
 
 export type SignUpResult = {
   error: string | null;
@@ -59,64 +94,119 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     const client = supabase;
     let live = true;
-    let timeout = 0;
+    // INITIAL_SESSION is emitted immediately by Supabase. Do not let that
+    // preliminary event expose a route before our explicit restoration finishes.
+    let initialized = false;
     setLoading(true);
     setSessionError(null);
 
     const restore = async () => {
       authDiagnostic({ event: 'session-restoration', status: 'started', authenticated: false });
-      try {
-        const session = client.auth.getSession();
-        const result = await Promise.race([
-          session,
-          new Promise<never>((_, reject) => {
-            timeout = window.setTimeout(
-              () =>
-                reject(
-                  new Error(
-                    'Session restoration took too long. Check your connection and try again.',
-                  ),
-                ),
-              12000,
-            );
-          }),
-        ]);
+      const invalidate = async () => {
+        try {
+          await withSessionDeadline(client.auth.signOut({ scope: 'local' }));
+        } catch {
+          // Local removal happens before Supabase's logout request; a stalled
+          // network request must not keep the invalid session on screen.
+        }
         if (!live) return;
-        const authenticated = Boolean(result.data.session?.user);
-        authDiagnostic({
-          event: 'session-restoration',
-          status: authenticated ? 'restored' : 'empty',
-          authenticated,
-        });
-        setUser(result.data.session?.user ?? null);
+        rememberAuthCallbackError(INVALID_SESSION_MESSAGE);
+        setUser(null);
+        setSessionError(null);
+      };
+      try {
+        const result = await withSessionDeadline(client.auth.getSession());
+        if (!live) return;
+        if (result.error) throw result.error;
+        let session = result.data.session;
+        if (
+          session &&
+          typeof session.expires_at === 'number' &&
+          session.expires_at * 1000 <= Date.now()
+        ) {
+          const refreshed = await withSessionDeadline(client.auth.refreshSession());
+          if (!live) return;
+          if (refreshed.error) {
+            if (!isRetryableSessionValidationError(refreshed.error)) {
+              await invalidate();
+              return;
+            }
+            throw refreshed.error;
+          }
+          if (!refreshed.data.session) {
+            await invalidate();
+            return;
+          }
+          session = refreshed.data.session;
+        }
+        if (!session?.user) {
+          authDiagnostic({ event: 'session-restoration', status: 'empty', authenticated: false });
+          setUser(null);
+          return;
+        }
+
+        let restoredUser = session.user;
+        // getSession reads local storage; getUser verifies the token with Supabase.
+        // A network outage is different from a revoked token and must not log out
+        // someone who still has a usable offline workspace.
+        if (typeof navigator === 'undefined' || navigator.onLine !== false) {
+          try {
+            const verified = await withSessionDeadline(client.auth.getUser(session.access_token));
+            if (!live) return;
+            if (verified.error) {
+              if (!isRetryableSessionValidationError(verified.error)) {
+                await invalidate();
+                return;
+              }
+            } else if (!verified.data.user) {
+              await invalidate();
+              return;
+            } else {
+              restoredUser = verified.data.user;
+            }
+          } catch (cause) {
+            if (!isRetryableSessionValidationError(cause)) throw cause;
+          }
+        }
+        authDiagnostic({ event: 'session-restoration', status: 'restored', authenticated: true });
+        setUser(restoredUser);
       } catch (cause) {
         if (!live) return;
-        authDiagnostic({
-          event: 'session-restoration',
-          status: 'error',
-          authenticated: false,
-        });
+        authDiagnostic({ event: 'session-restoration', status: 'error', authenticated: false });
         setUser(null);
         setSessionError(message(cause));
       } finally {
-        if (live) setLoading(false);
-        window.clearTimeout(timeout);
+        if (live) {
+          initialized = true;
+          setLoading(false);
+        }
       }
     };
     void restore();
 
     const {
       data: { subscription },
-    } = client.auth.onAuthStateChange((_event, session) => {
+    } = client.auth.onAuthStateChange((event, session) => {
       if (!live) return;
+      if (event === 'SIGNED_OUT') {
+        initialized = true;
+        setUser(null);
+        setSessionError(null);
+        setLoading(false);
+        return;
+      }
+      // The explicit restore above is authoritative for INITIAL_SESSION. Other
+      // events still update the user immediately after sign-in or token refresh.
+      if (event === 'INITIAL_SESSION' && !initialized) return;
       setUser(session?.user ?? null);
-      setSessionError(null);
       setLoading(false);
+      if (event === 'TOKEN_REFRESHED' && !session) {
+        setSessionError('Your session has expired. Please sign in again.');
+      }
     });
 
     return () => {
       live = false;
-      window.clearTimeout(timeout);
       subscription.unsubscribe();
     };
   }, [sessionAttempt]);

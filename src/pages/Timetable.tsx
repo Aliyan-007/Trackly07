@@ -4,8 +4,9 @@ import { useTracklyStore } from '../stores/useTracklyStore';
 import { Modal } from '../components/ui/Modal';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { TimetableSkeleton } from '../components/shared/Feedback';
+import { ActionMenu } from '../components/shared/ActionMenu';
 import { useCloudSync } from '../contexts/CloudSync';
-import { Plus, ChevronLeft, ChevronRight, Trash2 } from '../components/shared/Icons';
+import { Plus, ChevronLeft, ChevronRight, Trash2, Sparkles } from '../components/shared/Icons';
 import { AISchedule } from '../components/timetable/AISchedule';
 import type { ScheduleItem } from '../types';
 import { addDays, getEventDate, localDate, sameEvent, weekStart } from '../utils/date';
@@ -150,31 +151,45 @@ export function Timetable() {
       eyebrow={range}
       actions={
         <div className="calendar-actions">
-          <button className="btn btn-soft" onClick={() => move(-1)} aria-label="Previous">
-            <ChevronLeft size={16} />
-          </button>
-
-          <button className="btn btn-soft" onClick={() => setCursor(new Date())}>
-            Today
-          </button>
-
-          <button className="btn btn-soft" onClick={() => move(1)} aria-label="Next">
-            <ChevronRight size={16} />
-          </button>
-
-          <button className="btn btn-soft" onClick={() => setAi(true)}>
-            Ask AI
-          </button>
-
-          <button
-            className="btn btn-primary"
-            onClick={() => {
-              resetAddForm();
-              setAdd(true);
-            }}
-          >
-            <Plus size={16} /> Add
-          </button>
+          <div className="calendar-navigation" aria-label="Calendar navigation">
+            <button
+              className="icon-button calendar-arrow"
+              onClick={() => move(-1)}
+              aria-label="Previous"
+            >
+              <ChevronLeft size={19} />
+            </button>
+            <button className="btn btn-soft calendar-today" onClick={() => setCursor(new Date())}>
+              Today
+            </button>
+            <button
+              className="icon-button calendar-arrow"
+              onClick={() => move(1)}
+              aria-label="Next"
+            >
+              <ChevronRight size={19} />
+            </button>
+          </div>
+          <ActionMenu
+            label="Calendar actions"
+            actions={[
+              {
+                id: 'ask-ai',
+                label: 'Ask AI',
+                icon: <Sparkles size={17} />,
+                onSelect: () => setAi(true),
+              },
+              {
+                id: 'add',
+                label: 'Add',
+                icon: <Plus size={17} />,
+                onSelect: () => {
+                  resetAddForm();
+                  setAdd(true);
+                },
+              },
+            ]}
+          />
         </div>
       }
     >
@@ -555,7 +570,7 @@ function WeekGrid({
                   top: hour * HOUR_HEIGHT,
                   left: 56,
                   right: 0,
-                  borderTop: '1px solid var(--border)',
+                  borderTop: '1px solid var(--t-border)',
                   pointerEvents: 'none',
                 }}
               />

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { ContextualAI } from '../components/shared/ContextualAI';
+import { ActionMenu } from '../components/shared/ActionMenu';
 import { Page } from '../layouts/AppLayout';
 import { useTracklyStore } from '../stores/useTracklyStore';
 import { Modal } from '../components/ui/Modal';
@@ -13,6 +14,7 @@ import {
   Moon,
   Trash2,
   Pencil,
+  Sparkles,
 } from '../components/shared/Icons';
 import { localDate } from '../utils/date';
 import { quoteOfTheDay } from '../utils/quotes';
@@ -53,6 +55,7 @@ export function Habits() {
   const { habits, toggleHabit, addHabit, updateHabit, addSchedule, deleteHabit } =
     useTracklyStore();
   const [adding, setAdding] = useState(false);
+  const [aiOpen, setAiOpen] = useState(false);
   const [editing, setEditing] = useState<Habit | null>(null);
   const [name, setName] = useState('');
   const [editName, setEditName] = useState('');
@@ -80,10 +83,27 @@ export function Habits() {
           <ContextualAI
             feature="habits"
             defaultPrompt="Suggest a realistic habit plan for this week."
+            open={aiOpen}
+            onOpenChange={setAiOpen}
+            hideTrigger
           />
-          <button className="btn btn-primary" onClick={() => setAdding(true)}>
-            <Plus size={17} /> New habit
-          </button>
+          <ActionMenu
+            label="Habit actions"
+            actions={[
+              {
+                id: 'ask-ai',
+                label: 'Ask AI',
+                icon: <Sparkles size={17} />,
+                onSelect: () => setAiOpen(true),
+              },
+              {
+                id: 'add',
+                label: 'Add',
+                icon: <Plus size={17} />,
+                onSelect: () => setAdding(true),
+              },
+            ]}
+          />
         </>
       }
     >

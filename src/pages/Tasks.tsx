@@ -1,12 +1,13 @@
 import { localDate } from '../utils/date';
 import { useState } from 'react';
 import { ContextualAI } from '../components/shared/ContextualAI';
+import { ActionMenu } from '../components/shared/ActionMenu';
 import { Page } from '../layouts/AppLayout';
 import { useTracklyStore } from '../stores/useTracklyStore';
 import { Modal } from '../components/ui/Modal';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { EmptyState } from '../components/shared/Feedback';
-import { Plus, Search, Trash2, PanelRight } from '../components/shared/Icons';
+import { Plus, Search, Trash2, PanelRight, Sparkles } from '../components/shared/Icons';
 import type { Priority, Task } from '../types';
 
 const priorityClass: Record<Priority, string> = {
@@ -96,6 +97,7 @@ export function Tasks() {
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<'all' | 'open' | 'done'>('all');
   const [add, setAdd] = useState(false);
+  const [aiOpen, setAiOpen] = useState(false);
   const [selected, setSelected] = useState<Task | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
@@ -121,10 +123,27 @@ export function Tasks() {
           <ContextualAI
             feature="tasks"
             defaultPrompt="Help me prioritize and break down my current tasks."
+            open={aiOpen}
+            onOpenChange={setAiOpen}
+            hideTrigger
           />
-          <button className="btn btn-primary" onClick={() => setAdd(true)}>
-            <Plus size={17} /> Add task
-          </button>
+          <ActionMenu
+            label="Task actions"
+            actions={[
+              {
+                id: 'ask-ai',
+                label: 'Ask AI',
+                icon: <Sparkles size={17} />,
+                onSelect: () => setAiOpen(true),
+              },
+              {
+                id: 'add',
+                label: 'Add',
+                icon: <Plus size={17} />,
+                onSelect: () => setAdd(true),
+              },
+            ]}
+          />
         </>
       }
     >

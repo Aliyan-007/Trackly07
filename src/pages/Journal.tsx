@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import { ContextualAI } from '../components/shared/ContextualAI';
+import { ActionMenu } from '../components/shared/ActionMenu';
+import { MoodSelector } from '../components/journal/MoodSelector';
 import { Page } from '../layouts/AppLayout';
-import { Plus, Trash2 } from '../components/shared/Icons';
+import { Plus, Trash2, Sparkles } from '../components/shared/Icons';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { EmptyState } from '../components/shared/Feedback';
 import { useTracklyStore } from '../stores/useTracklyStore';
@@ -26,6 +28,7 @@ const slug = (value: string) => value.toLowerCase().split(' ').join('');
 export function Journal() {
   const { journalEntries: entries, setJournalEntries } = useTracklyStore();
   const [active, setActive] = useState(() => entries[0]?.id || '');
+  const [aiOpen, setAiOpen] = useState(false);
   const [theme, setTheme] = useState(() => localStorage.getItem(themeStorage) || 'Midnight');
   const [deleting, setDeleting] = useState(false);
   const entry = entries.find((item) => item.id === active);
@@ -65,10 +68,27 @@ export function Journal() {
           <ContextualAI
             feature="journal"
             defaultPrompt="Give me a gentle reflection prompt for today."
+            open={aiOpen}
+            onOpenChange={setAiOpen}
+            hideTrigger
           />
-          <button className="btn btn-primary" onClick={add}>
-            <Plus size={17} /> New entry
-          </button>
+          <ActionMenu
+            label="Journal actions"
+            actions={[
+              {
+                id: 'ask-ai',
+                label: 'Ask AI',
+                icon: <Sparkles size={17} />,
+                onSelect: () => setAiOpen(true),
+              },
+              {
+                id: 'add',
+                label: 'Add',
+                icon: <Plus size={17} />,
+                onSelect: add,
+              },
+            ]}
+          />
         </>
       }
     >
@@ -126,17 +146,7 @@ export function Journal() {
                   onChange={(event) => update({ title: event.target.value })}
                 />
                 <div className="editor-tools">
-                  <label>
-                    <span className="sr-only">Entry mood</span>
-                    <select
-                      value={entry.mood}
-                      onChange={(event) => update({ mood: event.target.value })}
-                    >
-                      {['Reflective', 'Calm', 'Happy', 'Focused', 'Tired'].map((item) => (
-                        <option key={item}>{item}</option>
-                      ))}
-                    </select>
-                  </label>
+                  <MoodSelector value={entry.mood} onChange={(mood) => update({ mood })} />
                   <button
                     type="button"
                     className="danger"

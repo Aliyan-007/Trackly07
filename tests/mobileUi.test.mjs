@@ -176,6 +176,16 @@ test('all registered routes and shared loading states remain present', () => {
   );
 });
 
+test('journal empty states use the selected mood palette', () => {
+  const css = read('src/styles/index.css');
+  const rule = css.match(/\.journal-full \.empty-state\s*\{([^}]*)\}/s);
+  assert.ok(rule, 'Journal empty-state palette override is missing');
+  assert.match(rule[1], /--t-surface: var\(--journal-surface\)/);
+  assert.match(rule[1], /--t-ink: var\(--journal-ink\)/);
+  assert.match(rule[1], /--t-muted: var\(--journal-muted\)/);
+  assert.match(rule[1], /--t-on-primary: var\(--journal-surface\)/);
+});
+
 test('native launch and auth configuration preserve secure deep links', () => {
   const capacitor = read('capacitor.config.ts');
   const lifecycle = read('src/components/shared/NativeLifecycle.tsx');

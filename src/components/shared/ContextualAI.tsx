@@ -7,16 +7,27 @@ export function ContextualAI({
   feature,
   defaultPrompt,
   context,
+  open: controlledOpen,
+  onOpenChange,
+  hideTrigger = false,
 }: {
   feature: string;
   defaultPrompt: string;
   context?: unknown;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  hideTrigger?: boolean;
 }) {
-  const [open, setOpen] = useState(false);
+  const [internalOpen, setInternalOpen] = useState(false);
   const [prompt, setPrompt] = useState(defaultPrompt);
   const [reply, setReply] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const open = controlledOpen ?? internalOpen;
+  const setOpen = (next: boolean) => {
+    if (onOpenChange) onOpenChange(next);
+    else setInternalOpen(next);
+  };
 
   const execute = async () => {
     if (!prompt.trim() || busy) return;
@@ -85,9 +96,11 @@ export function ContextualAI({
           )}
         </Modal>
       )}
-      <button className="btn btn-soft" onClick={() => setOpen(true)}>
-        Ask AI
-      </button>
+      {!hideTrigger && (
+        <button className="btn btn-soft" onClick={() => setOpen(true)}>
+          Ask AI
+        </button>
+      )}
     </>
   );
 }

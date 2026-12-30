@@ -9,10 +9,7 @@ import {
 } from 'react';
 import { useAuth } from './AuthContext';
 import { supabase } from '../services/supabase';
-import {
-  isApplyingRemoteHydration,
-  useTracklyStore,
-} from '../stores/useTracklyStore';
+import { isApplyingRemoteHydration, useTracklyStore } from '../stores/useTracklyStore';
 
 type CloudStatus = 'idle' | 'loading' | 'ready' | 'error';
 type CloudSyncValue = {
@@ -29,8 +26,7 @@ const CLOUD_REQUEST_TIMEOUT_MS = 15_000;
 const LOCAL_UPDATED_AT_KEY = 'trackly-workspace-local-updated-at';
 const OWNER_SNAPSHOT_KEY = 'trackly-workspace-owner';
 
-const ownerKey = (ownerId: string, prefix: string) =>
-  `${prefix}:${encodeURIComponent(ownerId)}`;
+const ownerKey = (ownerId: string, prefix: string) => `${prefix}:${encodeURIComponent(ownerId)}`;
 const timestampNumber = (value: unknown) => {
   if (typeof value !== 'string') return null;
   const parsed = Date.parse(value);
@@ -71,9 +67,7 @@ const shouldHydrate = (payload: unknown, row: unknown, ownerId: string) => {
       ? (payload as { clientUpdatedAt?: unknown }).clientUpdatedAt
       : undefined;
   const rowTime =
-    row && typeof row === 'object'
-      ? (row as { updated_at?: unknown }).updated_at
-      : undefined;
+    row && typeof row === 'object' ? (row as { updated_at?: unknown }).updated_at : undefined;
   const remote = timestampNumber(candidate) ?? timestampNumber(rowTime);
   // Never replace a newer device copy with an older or unversioned response.
   return remote !== null && remote > local;
@@ -161,10 +155,7 @@ export function CloudSync({ children }: { children: ReactNode }) {
         state.journalEntries !== previous.journalEntries ||
         state.preferences !== previous.preferences;
       if (!changed) return;
-      writeStorage(
-        ownerKey(state.ownerId, LOCAL_UPDATED_AT_KEY),
-        new Date().toISOString(),
-      );
+      writeStorage(ownerKey(state.ownerId, LOCAL_UPDATED_AT_KEY), new Date().toISOString());
     });
   }, []);
 
@@ -212,13 +203,7 @@ export function CloudSync({ children }: { children: ReactNode }) {
   }, [retry]);
 
   useEffect(() => {
-    if (
-      loading ||
-      !configured ||
-      !user ||
-      !supabase ||
-      ownerId !== user.id
-    ) {
+    if (loading || !configured || !user || !supabase || ownerId !== user.id) {
       setStatus('idle');
       setError('');
       remote.current = false;
@@ -251,8 +236,7 @@ export function CloudSync({ children }: { children: ReactNode }) {
             hydrate(data.payload);
           }
         } else {
-          const clientUpdatedAt =
-            localTimestampValue(user.id) || new Date().toISOString();
+          const clientUpdatedAt = localTimestampValue(user.id) || new Date().toISOString();
           const payload = {
             tasks,
             habits,
@@ -263,10 +247,12 @@ export function CloudSync({ children }: { children: ReactNode }) {
             clientUpdatedAt,
           };
           const { error: insertError } = await withDeadline(
-            client.from('trackly_workspaces').upsert(
-              { user_id: user.id, payload, updated_at: clientUpdatedAt },
-              { onConflict: 'user_id' },
-            ),
+            client
+              .from('trackly_workspaces')
+              .upsert(
+                { user_id: user.id, payload, updated_at: clientUpdatedAt },
+                { onConflict: 'user_id' },
+              ),
           );
           if (insertError) {
             throw new Error(
@@ -337,8 +323,7 @@ export function CloudSync({ children }: { children: ReactNode }) {
     const client = supabase;
     const timer = window.setTimeout(async () => {
       try {
-        const clientUpdatedAt =
-          localTimestampValue(user.id) || new Date().toISOString();
+        const clientUpdatedAt = localTimestampValue(user.id) || new Date().toISOString();
         const { error: saveError } = await withDeadline(
           client.from('trackly_workspaces').upsert(
             {
@@ -358,12 +343,16 @@ export function CloudSync({ children }: { children: ReactNode }) {
           ),
         );
         if (saveError) {
-          setError('Your changes are saved on this device, but the cloud copy could not be updated.');
+          setError(
+            'Your changes are saved on this device, but the cloud copy could not be updated.',
+          );
         } else {
           setError('');
         }
       } catch {
-        setError('Cloud sync timed out. Your changes are still saved on this device; retry when online.');
+        setError(
+          'Cloud sync timed out. Your changes are still saved on this device; retry when online.',
+        );
       }
     }, 500);
     return () => window.clearTimeout(timer);

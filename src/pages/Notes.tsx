@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { ContextualAI } from '../components/shared/ContextualAI';
+import { ActionMenu } from '../components/shared/ActionMenu';
 import { Page } from '../layouts/AppLayout';
-import { Plus, Trash2 } from '../components/shared/Icons';
+import { Plus, Trash2, Sparkles } from '../components/shared/Icons';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { EmptyState } from '../components/shared/Feedback';
 import { useTracklyStore } from '../stores/useTracklyStore';
@@ -12,6 +13,7 @@ const key = 'trackly-notes';
 export function Notes() {
   const { notes, setNotes } = useTracklyStore();
   const [active, setActive] = useState(() => notes[0]?.id || '');
+  const [aiOpen, setAiOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const note = notes.find((item) => item.id === active);
 
@@ -50,10 +52,30 @@ export function Notes() {
       eyebrow="A place for your thoughts"
       actions={
         <>
-          <ContextualAI feature="notes" defaultPrompt="Help me organize and improve my notes." />
-          <button className="btn btn-primary" onClick={add}>
-            <Plus size={17} /> New note
-          </button>
+          <ContextualAI
+            feature="notes"
+            defaultPrompt="Help me organize and improve my notes."
+            open={aiOpen}
+            onOpenChange={setAiOpen}
+            hideTrigger
+          />
+          <ActionMenu
+            label="Note actions"
+            actions={[
+              {
+                id: 'ask-ai',
+                label: 'Ask AI',
+                icon: <Sparkles size={17} />,
+                onSelect: () => setAiOpen(true),
+              },
+              {
+                id: 'add',
+                label: 'Add',
+                icon: <Plus size={17} />,
+                onSelect: add,
+              },
+            ]}
+          />
         </>
       }
     >

@@ -1,5 +1,6 @@
 import logo from '../../assets/trackly-logo.png';
 import { RefreshCw, WifiOff } from './Icons';
+import { CircularIndicator } from './CircularIndicator';
 
 export function StartupScreen({
   stage,
@@ -30,7 +31,7 @@ export function StartupScreen({
         ) : (
           <p role="status">
             {stage}
-            <span className="loading-spinner" aria-hidden="true" />
+            <CircularIndicator className="startup-spinner" />
           </p>
         )}
       </section>
@@ -44,8 +45,8 @@ export function SkeletonBlock({ className = '' }: { className?: string }) {
 
 export function LoadingState({ label = 'Loading this section…' }: { label?: string }) {
   return (
-    <div className="loading-state app-loading" role="status">
-      <span className="loading-spinner" aria-hidden="true" />
+    <div className="loading-state" role="status">
+      <CircularIndicator />
       <h2 className="serif">{label}</h2>
       <p>Your workspace will be ready in a moment.</p>
     </div>

@@ -1,0 +1,115 @@
+/*
+ * Trackly's centralized color contract.
+ * Pearl values are recovered from the pre-redesign 7d934b1 theme. Midnight
+ * keeps a near-black identity and reserves orange for meaningful accents.
+ */
+:root,
+html[data-theme='light'] {
+  --t-bg: #fbfbfa;
+  --t-surface: #ffffff;
+  --t-ink: #181817;
+  --t-muted: #6c6b65;
+  --t-border: #e7e6e1;
+  --t-primary: #171717;
+  --t-on-primary: #ffffff;
+  --t-accent: #ff5a1f;
+  --t-on-accent: #171717;
+  --t-glow: transparent;
+  --t-surface-raised: #f7f7f5;
+  --t-accent-soft: #fff0e9;
+  --t-success: #39765a;
+  --t-success-soft: #edf6ef;
+  --t-info: #4c6f9f;
+  --t-warning: #9a6a24;
+  --t-danger: #a43f35;
+  --t-danger-soft: #f9eeee;
+  --t-startup-bg: #000000;
+  --t-startup-ink: #ffffff;
+  --t-font: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --t-display: Georgia, 'Times New Roman', serif;
+  color-scheme: light;
+}
+
+html[data-theme='dark'] {
+  --t-bg: #090909;
+  --t-surface: #171717;
+  --t-ink: #ffffff;
+  --t-muted: #b1b1b1;
+  --t-border: #303030;
+  --t-primary: #ff5a1f;
+  --t-on-primary: #171717;
+  --t-accent: #ff7a45;
+  --t-on-accent: #171717;
+  --t-glow: rgb(255 90 31 / 18%);
+  --t-surface-raised: #202020;
+  --t-accent-soft: #2b1b14;
+  --t-success: #8fd3a8;
+  --t-success-soft: #182a20;
+  --t-info: #9db9e8;
+  --t-warning: #e5c68e;
+  --t-danger: #ff9a8d;
+  --t-danger-soft: #351f1f;
+  --t-startup-bg: #000000;
+  --t-startup-ink: #ffffff;
+  color-scheme: dark;
+}
+
+/* Preserve the other existing theme choices while using the same token names. */
+html[data-theme='superhero'] {
+  --t-bg: #edf4ff;
+  --t-surface: #ffffff;
+  --t-ink: #17233c;
+  --t-muted: #52647e;
+  --t-border: #c7d7ef;
+  --t-primary: #2457d6;
+  --t-on-primary: #ffffff;
+  --t-accent: #e65b2a;
+  --t-glow: #2457d622;
+  color-scheme: light;
+}
+html[data-theme='anime'] {
+  --t-bg: #fff5fa;
+  --t-surface: #fffafc;
+  --t-ink: #49354a;
+  --t-muted: #806b80;
+  --t-border: #ead4e2;
+  --t-primary: #9b5c91;
+  --t-on-primary: #ffffff;
+  --t-accent: #d47b9e;
+  color-scheme: light;
+}
+html[data-theme='galaxy'] {
+  --t-bg: #151329;
+  --t-surface: #211d3b;
+  --t-ink: #f0ebff;
+  --t-muted: #b9afd4;
+  --t-border: #393257;
+  --t-primary: #b9a4ff;
+  --t-on-primary: #211638;
+  --t-accent: #ff9bd2;
+  --t-glow: #b9a4ff55;
+  color-scheme: dark;
+}
+html[data-theme='nature'] {
+  --t-bg: #f0f5ec;
+  --t-surface: #fbfdf8;
+  --t-ink: #263d2c;
+  --t-muted: #607564;
+  --t-border: #cad9c5;
+  --t-primary: #38633f;
+  --t-on-primary: #ffffff;
+  --t-accent: #b06b3d;
+  color-scheme: light;
+}
+html[data-theme='cyberpunk'] {
+  --t-bg: #101418;
+  --t-surface: #182127;
+  --t-ink: #e9fff4;
+  --t-muted: #9db9ae;
+  --t-border: #2d4941;
+  --t-primary: #6fffc1;
+  --t-on-primary: #10251c;
+  --t-accent: #ff70c8;
+  --t-glow: #6fffc144;
+  color-scheme: dark;
+}

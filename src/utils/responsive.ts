@@ -1,7 +1,5 @@
 export const TARGET_PHONE_WIDTHS = [320, 360, 375, 390, 412, 430] as const;
-export const TARGET_VIEWPORT_WIDTHS = [
-  320, 360, 375, 390, 393, 412, 430, 600, 768, 1024,
-] as const;
+export const TARGET_VIEWPORT_WIDTHS = [320, 360, 375, 390, 393, 412, 430, 600, 768, 1024] as const;
 export const COMPACT_CALENDAR_MAX_WIDTH = 1100;
 export const MIN_TOUCH_TARGET = 48;
 

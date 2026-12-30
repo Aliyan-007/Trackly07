@@ -17,7 +17,7 @@ import { ColdStartGate } from './components/shared/ColdStartGate';
 import { WebAuthCallback } from './components/shared/WebAuthCallback';
 import { StatusBar, Style } from '@capacitor/status-bar';
 import { isAndroidPlatform } from './services/platform';
-import { StartupScreen, LoadingState } from './components/shared/Feedback';
+import { LoadingState } from './components/shared/Feedback';
 
 const Dashboard = lazy(() =>
   import('./pages/Dashboard').then((module) => ({ default: module.Dashboard })),
@@ -45,20 +45,19 @@ const StudyFiles = lazy(() =>
 );
 
 function Workspace({ children }: { children: ReactNode }) {
-  const { user, loading, configured, sessionError, retrySession } = useAuth();
-  if (loading) return <StartupScreen stage="Restoring your session securely…" />;
-  if (sessionError) {
-    return (
-      <StartupScreen
-        stage="Session restoration failed"
-        error={sessionError}
-        onRetry={retrySession}
-      />
-    );
-  }
+  const { user, loading, configured, sessionError } = useAuth();
+  // ColdStartGate owns authentication startup UI, including retryable errors.
+  if (loading || sessionError) return null;
   if (configured && !user) return <Redirect to="/sign-in" />;
   return <AppLayout>{children}</AppLayout>;
 }
+function PublicOnly({ children }: { children: ReactNode }) {
+  const { user, loading, configured, sessionError } = useAuth();
+  if (loading || sessionError) return null;
+  if (configured && user) return <Redirect to="/app" />;
+  return children;
+}
+
 function isLightColor(value: string): boolean {
   const hex = value.trim().replace(/^#/, '');
   if (!/^([\da-f]{3}|[\da-f]{6})$/i.test(hex)) return true;
@@ -90,8 +89,20 @@ function Routes() {
       <CloudSync>
         <Suspense fallback={<LoadingState />}>
           <Switch>
-            <Route path="/" component={Landing} />
-            <Route path="/auth-choice" component={AuthChoice} />
+            <Route path="/">
+              {() => (
+                <PublicOnly>
+                  <Landing />
+                </PublicOnly>
+              )}
+            </Route>
+            <Route path="/auth-choice">
+              {() => (
+                <PublicOnly>
+                  <AuthChoice />
+                </PublicOnly>
+              )}
+            </Route>
             <Route path="/how-it-works" component={HowItWorks} />
             <Route path="/sign-in">{() => <AuthPage mode="sign-in" />}</Route>
             <Route path="/sign-up">{() => <AuthPage mode="sign-up" />}</Route>
@@ -166,7 +177,13 @@ function Routes() {
                 </Workspace>
               )}
             </Route>
-            <Route>{() => <Landing />}</Route>
+            <Route>
+              {() => (
+                <PublicOnly>
+                  <Landing />
+                </PublicOnly>
+              )}
+            </Route>
           </Switch>
         </Suspense>
       </CloudSync>

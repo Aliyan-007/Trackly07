@@ -18,9 +18,7 @@ const invalidWorkspace = () =>
 const record = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 const text = (value: unknown, max = 200) =>
-  typeof value === 'string' && value.trim().length > 0 && value.length <= max
-    ? value.trim()
-    : null;
+  typeof value === 'string' && value.trim().length > 0 && value.length <= max ? value.trim() : null;
 const minutes = (value: unknown) => {
   if (typeof value !== 'string') return null;
   if (value === '24:00') return 24 * 60;

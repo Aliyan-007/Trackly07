@@ -32,16 +32,10 @@ export const weekStart = (date: Date, mondayStart = true) => {
   return addDays(date, -((date.getDay() - firstDay + 7) % 7));
 };
 
-export const sameEvent = (
-  item: Pick<ScheduleItem, 'date' | 'day'>,
-  date: Date,
-) => (item.date ? item.date === localDate(date) : item.day === date.getDay());
+export const sameEvent = (item: Pick<ScheduleItem, 'date' | 'day'>, date: Date) =>
+  item.date ? item.date === localDate(date) : item.day === date.getDay();
 
-export const getEventDate = (
-  item: ScheduleItem,
-  referenceDate: Date,
-  mondayStart = true,
-) => {
+export const getEventDate = (item: ScheduleItem, referenceDate: Date, mondayStart = true) => {
   if (item.date) return item.date;
   const start = weekStart(referenceDate, mondayStart);
   const offset = (item.day - start.getDay() + 7) % 7;

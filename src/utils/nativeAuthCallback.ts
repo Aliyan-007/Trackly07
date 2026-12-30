@@ -17,10 +17,7 @@ export type NativeAuthSessionResult<T> = {
 
 type AuthResult<T> = { data: { user: T }; error: unknown };
 type AuthClient<T> = {
-  exchangeCodeForSession: (
-    code: string,
-    options?: { flowId?: string },
-  ) => Promise<AuthResult<T>>;
+  exchangeCodeForSession: (code: string, options?: { flowId?: string }) => Promise<AuthResult<T>>;
   setSession: (tokens: { access_token: string; refresh_token: string }) => Promise<AuthResult<T>>;
   verifyOtp: (value: {
     token_hash: string;
@@ -118,10 +115,7 @@ export function parseNativeAuthCallback(rawUrl: string): NativeAuthCallback {
   };
 }
 
-async function authUser<T>(
-  operation: () => Promise<AuthResult<T>>,
-  fallback: string,
-): Promise<T> {
+async function authUser<T>(operation: () => Promise<AuthResult<T>>, fallback: string): Promise<T> {
   try {
     const { data, error } = await operation();
     if (error) throw error;

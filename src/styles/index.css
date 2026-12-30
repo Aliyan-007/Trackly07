@@ -175,13 +175,13 @@ img {
   background: color-mix(in srgb, var(--t-primary) 15%, var(--t-surface));
 }
 .btn-danger {
-  background: var(--danger);
+  background: var(--t-danger);
   color: #fff;
 }
 .btn-danger-soft {
-  background: var(--danger-soft);
-  color: var(--danger);
-  border-color: color-mix(in srgb, var(--danger) 25%, var(--t-border));
+  background: var(--t-danger-soft);
+  color: var(--t-danger);
+  border-color: color-mix(in srgb, var(--t-danger) 25%, var(--t-border));
 }
 .input {
   width: 100%;
@@ -282,7 +282,7 @@ input[type='checkbox'] {
 }
 .form-status[data-tone='error'],
 .form-message[data-tone='error'] {
-  color: var(--danger);
+  color: var(--t-danger);
 }
 .form-status[data-tone='success'],
 .form-message[data-tone='success'] {
@@ -304,10 +304,10 @@ input[type='checkbox'] {
   flex-wrap: wrap;
   gap: 10px;
   padding: 12px 14px;
-  border: 1px solid color-mix(in srgb, var(--danger) 30%, var(--t-border));
+  border: 1px solid color-mix(in srgb, var(--t-danger) 30%, var(--t-border));
   border-radius: 11px;
-  background: var(--danger-soft);
-  color: var(--danger);
+  background: var(--t-danger-soft);
+  color: var(--t-danger);
   font-size: 13px;
   line-height: 1.45;
   overflow-wrap: anywhere;
@@ -508,10 +508,10 @@ input[type='checkbox'] {
   gap: 14px;
   margin: 18px 24px 0;
   padding: 13px 15px;
-  border: 1px solid color-mix(in srgb, var(--danger) 25%, var(--t-border));
+  border: 1px solid color-mix(in srgb, var(--t-danger) 25%, var(--t-border));
   border-radius: 12px;
-  background: var(--danger-soft);
-  color: var(--danger);
+  background: var(--t-danger-soft);
+  color: var(--t-danger);
 }
 .cloud-notice.offline {
   border-color: var(--t-border);
@@ -597,7 +597,7 @@ input[type='checkbox'] {
 }
 .icon-button.danger,
 .editor-tools .danger {
-  color: var(--danger);
+  color: var(--t-danger);
 }
 .modal-body {
   min-width: 0;
@@ -612,8 +612,8 @@ input[type='checkbox'] {
   place-items: center;
   margin: 0 auto 14px;
   border-radius: 50%;
-  background: var(--danger-soft);
-  color: var(--danger);
+  background: var(--t-danger-soft);
+  color: var(--t-danger);
 }
 .confirm-dialog p {
   margin: 0 0 20px;
@@ -1509,6 +1509,16 @@ input[type='checkbox'] {
 .journal-full .card {
   background: var(--journal-surface);
   border-color: var(--journal-border);
+}
+/* Empty states must use the selected Journal mood, not the app-wide theme. */
+.journal-full .empty-state {
+  --t-surface: var(--journal-surface);
+  --t-ink: var(--journal-ink);
+  --t-muted: var(--journal-muted);
+  --t-border: var(--journal-border);
+  --t-primary: var(--journal-ink);
+  --t-on-primary: var(--journal-surface);
+  --t-accent: var(--journal-ink);
 }
 .journal-full .journal-hero {
   display: flex;
