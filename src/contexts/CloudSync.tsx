@@ -9,7 +9,10 @@ import {
 } from 'react';
 import { useAuth } from './AuthContext';
 import { supabase } from '../services/supabase';
-import { useTracklyStore } from '../stores/useTracklyStore';
+import {
+  isApplyingRemoteHydration,
+  useTracklyStore,
+} from '../stores/useTracklyStore';
 
 type CloudStatus = 'idle' | 'loading' | 'ready' | 'error';
 type CloudSyncValue = {
@@ -18,8 +21,103 @@ type CloudSyncValue = {
   online: boolean;
   retry: () => void;
 };
+type WorkspaceState = ReturnType<typeof useTracklyStore.getState>;
+type WorkspaceSnapshot = Partial<WorkspaceState> & { clientUpdatedAt?: string };
 
 const CloudContext = createContext<CloudSyncValue | null>(null);
+const CLOUD_REQUEST_TIMEOUT_MS = 15_000;
+const LOCAL_UPDATED_AT_KEY = 'trackly-workspace-local-updated-at';
+const OWNER_SNAPSHOT_KEY = 'trackly-workspace-owner';
+
+const ownerKey = (ownerId: string, prefix: string) =>
+  `${prefix}:${encodeURIComponent(ownerId)}`;
+const timestampNumber = (value: unknown) => {
+  if (typeof value !== 'string') return null;
+  const parsed = Date.parse(value);
+  return Number.isFinite(parsed) ? parsed : null;
+};
+const readStorage = (key: string) => {
+  if (typeof localStorage === 'undefined') return null;
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+};
+const writeStorage = (key: string, value: string) => {
+  if (typeof localStorage === 'undefined') return;
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // The in-memory workspace still works when storage is unavailable.
+  }
+};
+const removeStorage = (key: string) => {
+  if (typeof localStorage === 'undefined') return;
+  try {
+    localStorage.removeItem(key);
+  } catch {
+    // Ignore storage-restricted WebViews.
+  }
+};
+const localTimestampValue = (ownerId: string) =>
+  readStorage(ownerKey(ownerId, LOCAL_UPDATED_AT_KEY));
+const localTimestamp = (ownerId: string) => timestampNumber(localTimestampValue(ownerId));
+const shouldHydrate = (payload: unknown, row: unknown, ownerId: string) => {
+  const local = localTimestamp(ownerId);
+  if (local === null) return true;
+  const candidate =
+    payload && typeof payload === 'object'
+      ? (payload as { clientUpdatedAt?: unknown }).clientUpdatedAt
+      : undefined;
+  const rowTime =
+    row && typeof row === 'object'
+      ? (row as { updated_at?: unknown }).updated_at
+      : undefined;
+  const remote = timestampNumber(candidate) ?? timestampNumber(rowTime);
+  // Never replace a newer device copy with an older or unversioned response.
+  return remote !== null && remote > local;
+};
+const snapshotFromState = (state: WorkspaceState): WorkspaceSnapshot => ({
+  ownerId: state.ownerId,
+  tasks: state.tasks,
+  habits: state.habits,
+  schedule: state.schedule,
+  notes: state.notes,
+  journalEntries: state.journalEntries,
+  preferences: state.preferences,
+  clientUpdatedAt: localTimestampValue(state.ownerId) || undefined,
+});
+const writeSnapshot = (ownerId: string, snapshot: WorkspaceSnapshot) => {
+  writeStorage(ownerKey(ownerId, OWNER_SNAPSHOT_KEY), JSON.stringify(snapshot));
+};
+const readSnapshot = (ownerId: string): WorkspaceSnapshot | null => {
+  const raw = readStorage(ownerKey(ownerId, OWNER_SNAPSHOT_KEY));
+  if (!raw) return null;
+  try {
+    const value = JSON.parse(raw) as unknown;
+    return value && typeof value === 'object' && !Array.isArray(value)
+      ? (value as WorkspaceSnapshot)
+      : null;
+  } catch {
+    return null;
+  }
+};
+
+async function withDeadline<T>(operation: PromiseLike<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<never>((_, reject) => {
+    timer = setTimeout(
+      () => reject(new Error('Cloud request timed out')),
+      CLOUD_REQUEST_TIMEOUT_MS,
+    );
+  });
+  try {
+    return await Promise.race([operation, deadline]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
 
 export function useCloudSync() {
   const value = useContext(CloudContext);
@@ -29,12 +127,17 @@ export function useCloudSync() {
 
 /** Restores and synchronizes the private workspace without hiding recoverable errors. */
 export function CloudSync({ children }: { children: ReactNode }) {
-  const { user, configured } = useAuth();
+  const { user, loading, configured } = useAuth();
+  const ownerId = useTracklyStore((s) => s.ownerId);
   const tasks = useTracklyStore((s) => s.tasks),
     habits = useTracklyStore((s) => s.habits),
     schedule = useTracklyStore((s) => s.schedule),
+    notes = useTracklyStore((s) => s.notes),
+    journalEntries = useTracklyStore((s) => s.journalEntries),
     preferences = useTracklyStore((s) => s.preferences),
-    hydrate = useTracklyStore((s) => s.hydrate);
+    hydrate = useTracklyStore((s) => s.hydrate),
+    setOwnerId = useTracklyStore((s) => s.setOwnerId),
+    clearWorkspace = useTracklyStore((s) => s.clearWorkspace);
   const [status, setStatus] = useState<CloudStatus>('idle');
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
@@ -44,6 +147,49 @@ export function CloudSync({ children }: { children: ReactNode }) {
   const remote = useRef(false);
 
   const retry = useCallback(() => setAttempt((value) => value + 1), []);
+
+  // Record local edits separately from remote hydration for last-write-wins restore.
+  useEffect(() => {
+    if (typeof localStorage === 'undefined') return;
+    return useTracklyStore.subscribe((state, previous) => {
+      if (isApplyingRemoteHydration()) return;
+      const changed =
+        state.tasks !== previous.tasks ||
+        state.habits !== previous.habits ||
+        state.schedule !== previous.schedule ||
+        state.notes !== previous.notes ||
+        state.journalEntries !== previous.journalEntries ||
+        state.preferences !== previous.preferences;
+      if (!changed) return;
+      writeStorage(
+        ownerKey(state.ownerId, LOCAL_UPDATED_AT_KEY),
+        new Date().toISOString(),
+      );
+    });
+  }, []);
+
+  // Keep each account's device copy isolated when auth identity changes.
+  useEffect(() => {
+    if (loading) return;
+    const nextOwner = user?.id || 'demo';
+    const current = useTracklyStore.getState();
+    if (current.ownerId === nextOwner) return;
+    writeSnapshot(current.ownerId, snapshotFromState(current));
+    const saved = readSnapshot(nextOwner);
+    setOwnerId(nextOwner);
+    if (saved) {
+      const { ownerId: _ownerId, clientUpdatedAt, ...data } = saved;
+      hydrate(data);
+      if (clientUpdatedAt) {
+        writeStorage(ownerKey(nextOwner, LOCAL_UPDATED_AT_KEY), clientUpdatedAt);
+      } else {
+        removeStorage(ownerKey(nextOwner, LOCAL_UPDATED_AT_KEY));
+      }
+    } else {
+      clearWorkspace();
+      removeStorage(ownerKey(nextOwner, LOCAL_UPDATED_AT_KEY));
+    }
+  }, [loading, user?.id, hydrate, setOwnerId, clearWorkspace]);
 
   useEffect(() => {
     const recover = () => {
@@ -66,7 +212,13 @@ export function CloudSync({ children }: { children: ReactNode }) {
   }, [retry]);
 
   useEffect(() => {
-    if (!configured || !user || !supabase) {
+    if (
+      loading ||
+      !configured ||
+      !user ||
+      !supabase ||
+      ownerId !== user.id
+    ) {
       setStatus('idle');
       setError('');
       remote.current = false;
@@ -80,11 +232,13 @@ export function CloudSync({ children }: { children: ReactNode }) {
 
     const bootstrap = async () => {
       try {
-        const { data, error: restoreError } = await client
-          .from('trackly_workspaces')
-          .select('payload')
-          .eq('user_id', user.id)
-          .maybeSingle();
+        const { data, error: restoreError } = await withDeadline(
+          client
+            .from('trackly_workspaces')
+            .select('payload,updated_at')
+            .eq('user_id', user.id)
+            .maybeSingle(),
+        );
         if (!live) return;
         if (restoreError) {
           throw new Error(
@@ -92,16 +246,28 @@ export function CloudSync({ children }: { children: ReactNode }) {
           );
         }
         if (data?.payload) {
-          remote.current = true;
-          hydrate(data.payload);
+          if (shouldHydrate(data.payload, data, user.id)) {
+            remote.current = true;
+            hydrate(data.payload);
+          }
         } else {
-          const payload = { tasks: [], habits: [], schedule: [], preferences };
-          const { error: insertError } = await client
-            .from('trackly_workspaces')
-            .upsert(
-              { user_id: user.id, payload, updated_at: new Date().toISOString() },
+          const clientUpdatedAt =
+            localTimestampValue(user.id) || new Date().toISOString();
+          const payload = {
+            tasks,
+            habits,
+            schedule,
+            notes,
+            journalEntries,
+            preferences,
+            clientUpdatedAt,
+          };
+          const { error: insertError } = await withDeadline(
+            client.from('trackly_workspaces').upsert(
+              { user_id: user.id, payload, updated_at: clientUpdatedAt },
               { onConflict: 'user_id' },
-            );
+            ),
+          );
           if (insertError) {
             throw new Error(
               'Your cloud workspace could not be created. Your device copy is still available.',
@@ -134,12 +300,14 @@ export function CloudSync({ children }: { children: ReactNode }) {
         },
         (payload) => {
           if (!live || !payload.new.payload) return;
-          remote.current = true;
-          hydrate(payload.new.payload);
-          setStatus('ready');
-          window.setTimeout(() => {
-            remote.current = false;
-          }, 0);
+          if (shouldHydrate(payload.new.payload, payload.new, user.id)) {
+            remote.current = true;
+            hydrate(payload.new.payload);
+            setStatus('ready');
+            window.setTimeout(() => {
+              remote.current = false;
+            }, 0);
+          }
         },
       )
       .subscribe((channelStatus) => {
@@ -154,28 +322,63 @@ export function CloudSync({ children }: { children: ReactNode }) {
       live = false;
       void client.removeChannel(channel);
     };
-  }, [configured, user?.id, hydrate, attempt]);
+  }, [configured, loading, user?.id, ownerId, hydrate, attempt]);
 
   useEffect(() => {
-    if (status !== 'ready' || !user || !supabase || remote.current || !online) return;
+    if (
+      status !== 'ready' ||
+      !user ||
+      !supabase ||
+      ownerId !== user.id ||
+      remote.current ||
+      !online
+    )
+      return;
     const client = supabase;
     const timer = window.setTimeout(async () => {
-      const { error: saveError } = await client.from('trackly_workspaces').upsert(
-        {
-          user_id: user.id,
-          payload: { tasks, habits, schedule, preferences },
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: 'user_id' },
-      );
-      if (saveError) {
-        setError('Your changes are saved on this device, but the cloud copy could not be updated.');
-      } else {
-        setError('');
+      try {
+        const clientUpdatedAt =
+          localTimestampValue(user.id) || new Date().toISOString();
+        const { error: saveError } = await withDeadline(
+          client.from('trackly_workspaces').upsert(
+            {
+              user_id: user.id,
+              payload: {
+                tasks,
+                habits,
+                schedule,
+                notes,
+                journalEntries,
+                preferences,
+                clientUpdatedAt,
+              },
+              updated_at: clientUpdatedAt,
+            },
+            { onConflict: 'user_id' },
+          ),
+        );
+        if (saveError) {
+          setError('Your changes are saved on this device, but the cloud copy could not be updated.');
+        } else {
+          setError('');
+        }
+      } catch {
+        setError('Cloud sync timed out. Your changes are still saved on this device; retry when online.');
       }
     }, 500);
     return () => window.clearTimeout(timer);
-  }, [status, user?.id, tasks, habits, schedule, preferences, online]);
+  }, [
+    status,
+    user?.id,
+    ownerId,
+    tasks,
+    habits,
+    schedule,
+    notes,
+    journalEntries,
+    preferences,
+    online,
+  ]);
 
   return (
     <CloudContext.Provider value={{ status, error, online, retry }}>

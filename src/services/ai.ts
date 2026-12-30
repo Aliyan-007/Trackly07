@@ -48,7 +48,7 @@ export async function requestAI(payload: unknown): Promise<{ message: string }> 
   if (!response.ok) {
     throw new Error(body.error || `AI request failed (${response.status}). Please try again.`);
   }
-  if (!body.message)
+  if (typeof body.message !== 'string' || !body.message.trim())
     throw new Error('The AI endpoint returned an empty response. Please try again.');
   return { message: body.message };
 }

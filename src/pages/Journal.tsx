@@ -3,17 +3,10 @@ import { ContextualAI } from '../components/shared/ContextualAI';
 import { Page } from '../layouts/AppLayout';
 import { Plus, Trash2 } from '../components/shared/Icons';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
+import { useTracklyStore } from '../stores/useTracklyStore';
+import type { JournalEntry } from '../types';
 
-type Entry = { id: string; title: string; content: string; mood: string; date: string };
 const storage = 'trackly-journal';
-const safeEntries = () => {
-  try {
-    const value = JSON.parse(localStorage.getItem(storage) || '[]');
-    return Array.isArray(value) ? (value as Entry[]) : [];
-  } catch {
-    return [];
-  }
-};
 const themeStorage = 'trackly-journal-theme';
 const themes = [
   'Midnight',
@@ -30,32 +23,36 @@ const themes = [
 const slug = (value: string) => value.toLowerCase().split(' ').join('');
 
 export function Journal() {
-  const [entries, setEntries] = useState<Entry[]>(safeEntries);
+  const { journalEntries: entries, setJournalEntries } = useTracklyStore();
   const [active, setActive] = useState(() => entries[0]?.id || '');
   const [theme, setTheme] = useState(() => localStorage.getItem(themeStorage) || 'Midnight');
   const [deleting, setDeleting] = useState(false);
   const entry = entries.find((item) => item.id === active);
+
   useEffect(() => localStorage.setItem(storage, JSON.stringify(entries)), [entries]);
   useEffect(() => localStorage.setItem(themeStorage, theme), [theme]);
+  useEffect(() => {
+    if (!entries.some((item) => item.id === active)) setActive(entries[0]?.id || '');
+  }, [entries, active]);
 
   const add = () => {
-    const item: Entry = {
+    const item: JournalEntry = {
       id: crypto.randomUUID(),
       title: 'Today’s entry',
       content: '',
       mood: 'Reflective',
       date: new Date().toLocaleDateString(),
     };
-    setEntries((current) => [item, ...current]);
+    setJournalEntries([item, ...entries]);
     setActive(item.id);
   };
-  const update = (patch: Partial<Entry>) =>
-    setEntries((current) =>
-      current.map((item) => (item.id === active ? { ...item, ...patch } : item)),
+  const update = (patch: Partial<JournalEntry>) =>
+    setJournalEntries(
+      entries.map((item) => (item.id === active ? { ...item, ...patch } : item)),
     );
   const remove = () => {
     const remaining = entries.filter((item) => item.id !== active);
-    setEntries(remaining);
+    setJournalEntries(remaining);
     setActive(remaining[0]?.id || '');
     setDeleting(false);
   };

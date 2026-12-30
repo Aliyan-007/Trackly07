@@ -15,6 +15,7 @@ export {
   Search,
   PanelRight,
   Trash2,
+  Pencil,
   Check,
   Menu,
   X,

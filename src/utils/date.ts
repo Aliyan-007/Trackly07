@@ -1,3 +1,5 @@
+import type { ScheduleItem } from '../types';
+
 /** Device-local date helpers. Never use UTC ISO slices for calendar UI. */
 export const localDate = (value = new Date()) => {
   const y = value.getFullYear(),
@@ -11,11 +13,37 @@ export const friendlyDate = (value = new Date()) =>
   );
 export const weekRange = () => {
   const now = new Date(),
-    start = new Date(now);
-  start.setDate(now.getDate() - now.getDay());
-  const end = new Date(start);
-  end.setDate(start.getDate() + 6);
+    start = weekStart(now, false);
+  const end = addDays(start, 6);
   const f = (d: Date) =>
     new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' }).format(d);
   return `${f(start)} — ${f(end)}`;
+};
+
+export const addDays = (date: Date, amount: number) => {
+  const result = new Date(date);
+  result.setDate(result.getDate() + amount);
+  return result;
+};
+
+/** Return the first visible day without changing the stored calendar weekday. */
+export const weekStart = (date: Date, mondayStart = true) => {
+  const firstDay = mondayStart ? 1 : 0;
+  return addDays(date, -((date.getDay() - firstDay + 7) % 7));
+};
+
+export const sameEvent = (
+  item: Pick<ScheduleItem, 'date' | 'day'>,
+  date: Date,
+) => (item.date ? item.date === localDate(date) : item.day === date.getDay());
+
+export const getEventDate = (
+  item: ScheduleItem,
+  referenceDate: Date,
+  mondayStart = true,
+) => {
+  if (item.date) return item.date;
+  const start = weekStart(referenceDate, mondayStart);
+  const offset = (item.day - start.getDay() + 7) % 7;
+  return localDate(addDays(start, offset));
 };

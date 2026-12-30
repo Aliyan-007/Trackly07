@@ -11,6 +11,7 @@ export interface Task {
   subtasks?: { title: string; done: boolean }[];
   archived?: boolean;
   createdAt: string;
+  completedAt?: string;
 }
 export interface Habit {
   id: string;
@@ -31,6 +32,20 @@ export interface ScheduleItem {
   color: string;
   location?: string;
   date?: string;
+  linkedHabitId?: string;
+}
+export interface Note {
+  id: string;
+  title: string;
+  content: string;
+  updatedAt: string;
+}
+export interface JournalEntry {
+  id: string;
+  title: string;
+  content: string;
+  mood: string;
+  date: string;
 }
 export interface Preferences {
   theme: 'light' | 'dark' | 'superhero' | 'anime' | 'galaxy' | 'nature' | 'cyberpunk';

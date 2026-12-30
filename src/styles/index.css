@@ -816,6 +816,25 @@ input[type='checkbox'] {
   color: var(--t-on-primary);
   box-shadow: 0 0 17px var(--t-glow);
 }
+.reminder-center {
+  margin-bottom: 18px;
+  padding: 18px 22px;
+}
+.reminder-center ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.reminder-center li {
+  padding: 8px 11px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--t-primary) 7%, var(--t-surface));
+  color: var(--t-ink);
+  font-size: 13px;
+}
 .dashboard-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1685,7 +1704,12 @@ input[type='checkbox'] {
 .ai-composer .input {
   flex: 1;
   min-width: 0;
+  min-height: 48px;
   max-height: 160px;
+}
+.ai-composer textarea.input {
+  min-height: 48px;
+  resize: none;
 }
 .ai-composer .btn {
   flex: 0 0 auto;
@@ -2756,13 +2780,15 @@ html[data-theme='cyberpunk'] .task-priority-low {
     padding: 16px;
   }
   .theme-picker {
-    flex: 1 1 auto;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    padding-bottom: 5px;
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+    min-width: 0;
+    overflow-x: visible;
   }
   .theme-picker button {
-    flex: 0 0 auto;
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
   .ai-window {
     height: calc(100dvh - 170px);
@@ -3037,13 +3063,14 @@ html[data-theme='cyberpunk'] .task-priority-low {
     min-height: 0;
   }
   .ai-composer {
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
   }
   .ai-composer .input {
-    flex: 1 1 100%;
+    flex: 1 1 auto;
+    width: auto;
   }
   .ai-composer .btn {
-    width: 100%;
+    width: auto;
   }
   .ai-window > header .pill {
     display: none;

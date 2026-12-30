@@ -35,6 +35,45 @@ body.keyboard-open .ai-window {
   min-height: 0;
 }
 
+@media (max-width: 900px) {
+  .app-main.ai-main {
+    padding-bottom: 0;
+  }
+
+  /* The conversation fills the visible app viewport instead of using guessed offsets. */
+  .ai-page {
+    display: flex;
+    height: var(--app-viewport-height, 100dvh);
+    min-height: 0;
+    flex-direction: column;
+    padding-bottom: calc(94px + env(safe-area-inset-bottom));
+  }
+
+  .ai-page .page-header {
+    flex: 0 0 auto;
+  }
+
+  .ai-page .ai-window {
+    height: auto;
+    min-height: 0;
+    flex: 1 1 auto;
+  }
+
+  body.keyboard-open .mobile-nav {
+    display: none;
+  }
+
+  body.keyboard-open .ai-page {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+}
+
+@media (max-width: 600px) {
+  .modal-backdrop {
+    padding-bottom: calc(10px + env(safe-area-inset-bottom));
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .page-header,
   .mobile-nav,

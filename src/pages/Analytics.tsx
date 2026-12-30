@@ -34,7 +34,9 @@ export function Analytics() {
   const weekly = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((day, index) => ({
     day,
     value: tasks.filter(
-      (task) => task.status === 'done' && new Date(task.createdAt).getDay() === (index + 1) % 7,
+      (task) =>
+        task.status === 'done' &&
+        new Date(task.completedAt || task.createdAt).getDay() === (index + 1) % 7,
     ).length,
   }));
   const status = [

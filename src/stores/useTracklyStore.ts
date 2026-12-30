@@ -1,23 +1,49 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import type { Habit, Preferences, ScheduleItem, Task, TaskStatus } from '../types';
+import type { Habit, JournalEntry, Note, Preferences, ScheduleItem, Task } from '../types';
 import { localDate } from '../utils/date';
-const today = localDate();
+
+const today = () => localDate();
 const d = (n: number) => {
   const x = new Date();
   x.setDate(x.getDate() + n);
   return localDate(x);
 };
-const seedTasks: Task[] = [
+function readLegacyList<T>(key: string): T[] {
+  if (typeof localStorage === 'undefined') return [];
+  try {
+    const value = JSON.parse(localStorage.getItem(key) || '[]');
+    return Array.isArray(value) ? (value as T[]) : [];
+  } catch {
+    return [];
+  }
+}
+let applyingRemoteHydration = false;
+export const isApplyingRemoteHydration = () => applyingRemoteHydration;
+
+const legacyNotes = readLegacyList<Note>('trackly-notes');
+const legacyJournalEntries = readLegacyList<JournalEntry>('trackly-journal');
+const defaultPreferences: Preferences = {
+  theme: 'light',
+  reminders: { classes: true, tasks: true, habits: false, overdue: true },
+  weekStartsMonday: true,
+};
+const normalizePreferences = (value?: Partial<Preferences>): Preferences => ({
+  ...defaultPreferences,
+  ...value,
+  reminders: { ...defaultPreferences.reminders, ...(value?.reminders || {}) },
+});
+
+const createSeedTasks = (): Task[] => [
   {
     id: 't1',
     title: 'Finish cognitive science reading',
     subject: 'Psychology',
-    due: today,
+    due: today(),
     priority: 'high',
     status: 'doing',
     tags: ['Reading'],
-    createdAt: today,
+    createdAt: today(),
   },
   {
     id: 't2',
@@ -27,7 +53,7 @@ const seedTasks: Task[] = [
     priority: 'high',
     status: 'todo',
     tags: ['Assignment'],
-    createdAt: today,
+    createdAt: today(),
   },
   {
     id: 't3',
@@ -37,7 +63,7 @@ const seedTasks: Task[] = [
     priority: 'medium',
     status: 'todo',
     tags: ['Writing'],
-    createdAt: today,
+    createdAt: today(),
   },
   {
     id: 't4',
@@ -47,18 +73,18 @@ const seedTasks: Task[] = [
     priority: 'low',
     status: 'done',
     tags: ['Revision'],
-    createdAt: today,
+    createdAt: today(),
   },
 ];
-const seedHabits: Habit[] = [
+const createSeedHabits = (): Habit[] => [
   {
     id: 'h1',
     name: 'Deep study',
     icon: 'BookOpen',
     color: '#6366f1',
     target: 5,
-    completed: [today, d(-1), d(-2), d(-4)],
-    createdAt: today,
+    completed: [today(), d(-1), d(-2), d(-4)],
+    createdAt: today(),
   },
   {
     id: 'h2',
@@ -66,8 +92,8 @@ const seedHabits: Habit[] = [
     icon: 'Activity',
     color: '#ed7d61',
     target: 4,
-    completed: [today, d(-2), d(-3)],
-    createdAt: today,
+    completed: [today(), d(-2), d(-3)],
+    createdAt: today(),
   },
   {
     id: 'h3',
@@ -76,10 +102,10 @@ const seedHabits: Habit[] = [
     color: '#c59d5f',
     target: 6,
     completed: [d(-1), d(-2), d(-3), d(-5)],
-    createdAt: today,
+    createdAt: today(),
   },
 ];
-const seedSchedule: ScheduleItem[] = [
+const createSeedSchedule = (): ScheduleItem[] => [
   {
     id: 's1',
     title: 'Calculus II',
@@ -132,14 +158,22 @@ const seedSchedule: ScheduleItem[] = [
   },
 ];
 type State = {
+  ownerId: string;
   tasks: Task[];
   habits: Habit[];
   schedule: ScheduleItem[];
+  notes: Note[];
+  journalEntries: JournalEntry[];
   preferences: Preferences;
+  setOwnerId: (ownerId: string) => void;
+  clearWorkspace: () => void;
+  setNotes: (notes: Note[]) => void;
+  setJournalEntries: (entries: JournalEntry[]) => void;
   addTask: (t: Omit<Task, 'id' | 'createdAt'>) => void;
   updateTask: (id: string, p: Partial<Task>) => void;
   deleteTask: (id: string) => void;
   addHabit: (h: Omit<Habit, 'id' | 'completed' | 'createdAt'>) => string;
+  updateHabit: (id: string, p: Partial<Habit>) => void;
   toggleHabit: (id: string, date?: string) => void;
   deleteHabit: (id: string) => void;
   addSchedule: (s: Omit<ScheduleItem, 'id'>) => void;
@@ -147,19 +181,34 @@ type State = {
   deleteSchedule: (id: string) => void;
   setPreferences: (p: Partial<Preferences>) => void;
   reset: () => void;
-  hydrate: (data: Partial<Pick<State, 'tasks' | 'habits' | 'schedule' | 'preferences'>>) => void;
+  hydrate: (
+    data: Partial<
+      Pick<State, 'tasks' | 'habits' | 'schedule' | 'notes' | 'journalEntries' | 'preferences'>
+    >,
+  ) => void;
 };
 export const useTracklyStore = create<State>()(
   persist(
     (set) => ({
-      tasks: seedTasks,
-      habits: seedHabits,
-      schedule: seedSchedule,
-      preferences: {
-        theme: 'light',
-        reminders: { classes: true, tasks: true, habits: false, overdue: true },
-        weekStartsMonday: true,
-      },
+      ownerId: 'demo',
+      tasks: createSeedTasks(),
+      habits: createSeedHabits(),
+      schedule: createSeedSchedule(),
+      notes: legacyNotes,
+      journalEntries: legacyJournalEntries,
+      preferences: defaultPreferences,
+      setOwnerId: (ownerId) => set({ ownerId }),
+      clearWorkspace: () =>
+        set({
+          tasks: [],
+          habits: [],
+          schedule: [],
+          notes: [],
+          journalEntries: [],
+          preferences: defaultPreferences,
+        }),
+      setNotes: (notes) => set({ notes }),
+      setJournalEntries: (journalEntries) => set({ journalEntries }),
       addTask: (t) =>
         set((s) => ({
           tasks: [
@@ -168,7 +217,18 @@ export const useTracklyStore = create<State>()(
           ],
         })),
       updateTask: (id, p) =>
-        set((s) => ({ tasks: s.tasks.map((t) => (t.id === id ? { ...t, ...p } : t)) })),
+        set((s) => ({
+          tasks: s.tasks.map((task) => {
+            if (task.id !== id) return task;
+            const next = { ...task, ...p };
+            if (p.status === 'done' && task.status !== 'done') {
+              next.completedAt = new Date().toISOString();
+            } else if (p.status && p.status !== 'done') {
+              next.completedAt = undefined;
+            }
+            return next;
+          }),
+        })),
       deleteTask: (id) => set((s) => ({ tasks: s.tasks.filter((t) => t.id !== id) })),
       addHabit: (h) => {
         const id = crypto.randomUUID();
@@ -177,38 +237,83 @@ export const useTracklyStore = create<State>()(
         }));
         return id;
       },
-      toggleHabit: (id, date = today) =>
+      updateHabit: (id, p) =>
         set((s) => ({
-          habits: s.habits.map((h) =>
-            h.id !== id
-              ? h
-              : {
-                  ...h,
-                  completed: h.completed.includes(date)
-                    ? h.completed.filter((x) => x !== date)
-                    : [...h.completed, date],
-                },
-          ),
+          habits: s.habits.map((habit) => (habit.id === id ? { ...habit, ...p } : habit)),
         })),
+      toggleHabit: (id, date) =>
+        set((s) => {
+          const day = date || localDate();
+          return {
+            habits: s.habits.map((habit) =>
+              habit.id !== id
+                ? habit
+                : {
+                    ...habit,
+                    completed: habit.completed.includes(day)
+                      ? habit.completed.filter((value) => value !== day)
+                      : [...habit.completed, day],
+                  },
+            ),
+          };
+        }),
       deleteHabit: (id) => set((s) => ({ habits: s.habits.filter((h) => h.id !== id) })),
       addSchedule: (x) =>
         set((s) => ({ schedule: [...s.schedule, { ...x, id: crypto.randomUUID() }] })),
       updateSchedule: (id, p) =>
-        set((s) => ({ schedule: s.schedule.map((i) => (i.id === id ? { ...i, ...p } : i)) })),
-      deleteSchedule: (id) => set((s) => ({ schedule: s.schedule.filter((i) => i.id !== id) })),
+        set((s) => ({
+          schedule: s.schedule.map((item) => (item.id === id ? { ...item, ...p } : item)),
+        })),
+      deleteSchedule: (id) =>
+        set((s) => ({ schedule: s.schedule.filter((item) => item.id !== id) })),
       setPreferences: (p) => set((s) => ({ preferences: { ...s.preferences, ...p } })),
-      reset: () => set({ tasks: seedTasks, habits: seedHabits, schedule: seedSchedule }),
-      hydrate: (data) => set(data),
+      reset: () =>
+        set({ tasks: createSeedTasks(), habits: createSeedHabits(), schedule: createSeedSchedule() }),
+      hydrate: (data) => {
+        if (!data || typeof data !== 'object') return;
+        applyingRemoteHydration = true;
+        try {
+          set((current) => ({
+            ...(Array.isArray(data.tasks) ? { tasks: data.tasks } : {}),
+            ...(Array.isArray(data.habits) ? { habits: data.habits } : {}),
+            ...(Array.isArray(data.schedule) ? { schedule: data.schedule } : {}),
+            ...(Array.isArray(data.notes) ? { notes: data.notes } : {}),
+            ...(Array.isArray(data.journalEntries)
+              ? { journalEntries: data.journalEntries }
+              : {}),
+            preferences: normalizePreferences(data.preferences || current.preferences),
+          }));
+        } finally {
+          applyingRemoteHydration = false;
+        }
+      },
     }),
     {
       name: 'trackly-workspace',
       partialize: (s) => ({
+        ownerId: s.ownerId,
         tasks: s.tasks,
         habits: s.habits,
         schedule: s.schedule,
+        notes: s.notes,
+        journalEntries: s.journalEntries,
         preferences: s.preferences,
       }),
+      merge: (persisted, current) => {
+        const saved = (persisted && typeof persisted === 'object' ? persisted : {}) as Partial<State>;
+        return {
+          ...current,
+          ownerId: typeof saved.ownerId === 'string' ? saved.ownerId : current.ownerId,
+          tasks: Array.isArray(saved.tasks) ? saved.tasks : current.tasks,
+          habits: Array.isArray(saved.habits) ? saved.habits : current.habits,
+          schedule: Array.isArray(saved.schedule) ? saved.schedule : current.schedule,
+          notes: Array.isArray(saved.notes) ? saved.notes : legacyNotes,
+          journalEntries: Array.isArray(saved.journalEntries)
+            ? saved.journalEntries
+            : legacyJournalEntries,
+          preferences: normalizePreferences(saved.preferences),
+        };
+      },
     },
   ),
 );
-export const changeStatus = (status: TaskStatus): TaskStatus => status;

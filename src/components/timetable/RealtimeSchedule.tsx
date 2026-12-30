@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTracklyStore } from '../../stores/useTracklyStore';
+import { sameEvent } from '../../utils/date';
 const minutes = (v: string) => {
   const [a, b] = v.split(':').map(Number);
   return a * 60 + b;
@@ -14,7 +15,7 @@ export function RealtimeSchedule() {
   const day = now.getDay(),
     current = now.getHours() * 60 + now.getMinutes();
   const today = useMemo(
-    () => schedule.filter((x) => x.day === day).sort((a, b) => minutes(a.start) - minutes(b.start)),
+    () => schedule.filter((x) => sameEvent(x, now)).sort((a, b) => minutes(a.start) - minutes(b.start)),
     [schedule, day],
   );
   const active = today.find((x) => minutes(x.start) <= current && minutes(x.end) > current),

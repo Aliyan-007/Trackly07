@@ -3,24 +3,22 @@ import { ContextualAI } from '../components/shared/ContextualAI';
 import { Page } from '../layouts/AppLayout';
 import { Plus, Trash2 } from '../components/shared/Icons';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
+import { useTracklyStore } from '../stores/useTracklyStore';
+import type { Note } from '../types';
 
-type Note = { id: string; title: string; content: string; updatedAt: string };
 const key = 'trackly-notes';
-const safeNotes = () => {
-  try {
-    const value = JSON.parse(localStorage.getItem(key) || '[]');
-    return Array.isArray(value) ? (value as Note[]) : [];
-  } catch {
-    return [];
-  }
-};
 
 export function Notes() {
-  const [notes, setNotes] = useState<Note[]>(safeNotes);
+  const { notes, setNotes } = useTracklyStore();
   const [active, setActive] = useState(() => notes[0]?.id || '');
   const [deleting, setDeleting] = useState(false);
   const note = notes.find((item) => item.id === active);
+
+  // Mirror the legacy key for older installs; the workspace store is canonical.
   useEffect(() => localStorage.setItem(key, JSON.stringify(notes)), [notes]);
+  useEffect(() => {
+    if (!notes.some((item) => item.id === active)) setActive(notes[0]?.id || '');
+  }, [notes, active]);
 
   const add = () => {
     const item: Note = {
@@ -29,12 +27,12 @@ export function Notes() {
       content: '',
       updatedAt: new Date().toISOString(),
     };
-    setNotes((current) => [item, ...current]);
+    setNotes([item, ...notes]);
     setActive(item.id);
   };
   const update = (patch: Partial<Note>) =>
-    setNotes((current) =>
-      current.map((item) =>
+    setNotes(
+      notes.map((item) =>
         item.id === active ? { ...item, ...patch, updatedAt: new Date().toISOString() } : item,
       ),
     );

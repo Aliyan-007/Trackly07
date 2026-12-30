@@ -3,15 +3,7 @@ import { useState } from 'react';
 import { Modal } from '../ui/Modal';
 import { useTracklyStore } from '../../stores/useTracklyStore';
 import { RefreshCw } from '../shared/Icons';
-
-type Change = {
-  title: string;
-  day: number;
-  start: string;
-  end: string;
-  kind: 'study' | 'class' | 'event';
-  color: string;
-};
+import { parseTimetableAI, type ScheduleSuggestion } from '../../utils/aiChanges';
 
 export function AISchedule({ onClose }: { onClose: () => void }) {
   const { schedule, tasks, addSchedule } = useTracklyStore();
@@ -21,7 +13,7 @@ export function AISchedule({ onClose }: { onClose: () => void }) {
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [changes, setChanges] = useState<Change[]>([]);
+  const [changes, setChanges] = useState<ScheduleSuggestion[]>([]);
 
   const ask = async () => {
     if (!prompt.trim() || busy) return;
@@ -35,9 +27,9 @@ export function AISchedule({ onClose }: { onClose: () => void }) {
         messages: [{ role: 'user', content: prompt.trim() }],
         context: { schedule, tasks: tasks.filter((task) => task.status !== 'done') },
       });
-      const parsed = JSON.parse(data.message);
-      setChanges(Array.isArray(parsed.changes) ? parsed.changes : []);
-      setStatus(parsed.message || 'Here is a plan that fits around your week.');
+      const parsed = parseTimetableAI(data.message);
+      setChanges(parsed.changes);
+      setStatus(parsed.message);
     } catch (cause) {
       setError(
         cause instanceof Error ? cause.message : 'Could not generate a timetable suggestion.',

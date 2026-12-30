@@ -4,16 +4,10 @@ import { Page } from '../layouts/AppLayout';
 import { useTracklyStore } from '../stores/useTracklyStore';
 import { SkeletonBlock } from '../components/shared/Feedback';
 import { RefreshCw } from '../components/shared/Icons';
+import { localDate } from '../utils/date';
+import { parseWorkspaceAI, type WorkspaceSuggestion } from '../utils/aiChanges';
 
 type Message = { role: 'user' | 'assistant'; content: string };
-type Change = {
-  type: 'complete_task' | 'toggle_habit' | 'add_schedule';
-  id?: string;
-  title?: string;
-  day?: number;
-  start?: string;
-  end?: string;
-};
 const key = 'trackly-ai-history';
 const initialMessage: Message = {
   role: 'assistant',
@@ -35,7 +29,7 @@ export function Assistant() {
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [changes, setChanges] = useState<Change[]>([]);
+  const [changes, setChanges] = useState<WorkspaceSuggestion[]>([]);
   const scrollRef = useRef<HTMLDivElement>(null);
   useEffect(() => localStorage.setItem(key, JSON.stringify(messages)), [messages]);
   useEffect(() => {
@@ -53,7 +47,7 @@ export function Assistant() {
       habits: store.habits.map((habit) => ({
         id: habit.id,
         name: habit.name,
-        completedToday: habit.completed.includes(new Date().toISOString().slice(0, 10)),
+        completedToday: habit.completed.includes(localDate()),
       })),
       schedule: store.schedule,
     }),
@@ -65,17 +59,12 @@ export function Assistant() {
     setError('');
     try {
       const body = await requestAI({ mode: 'workspace', messages: conversation, context });
-      let parsed: { message?: string; changes?: Change[] };
-      try {
-        parsed = JSON.parse(body.message);
-      } catch {
-        parsed = { message: body.message };
-      }
+      const parsed = parseWorkspaceAI(body.message);
       setMessages([
         ...conversation,
-        { role: 'assistant', content: parsed.message || body.message },
+        { role: 'assistant', content: parsed.message },
       ]);
-      setChanges(parsed.changes || []);
+      setChanges(parsed.changes);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'AI is unavailable. Please try again.');
     } finally {
@@ -113,7 +102,11 @@ export function Assistant() {
   };
 
   return (
-    <Page title="Study companion" eyebrow="Thoughtful help, with your approval">
+    <Page
+      title="Study companion"
+      eyebrow="Thoughtful help, with your approval"
+      className="ai-page"
+    >
       <div className="card ai-window">
         <header>
           <div>
@@ -155,7 +148,8 @@ export function Assistant() {
             <b>Proposed changes</b>
             {changes.map((change, index) => (
               <span key={index}>
-                {change.type.split('_').join(' ')} {change.title || change.id}
+                {change.type.split('_').join(' ')}{' '}
+                {change.type === 'add_schedule' ? change.title : change.id}
               </span>
             ))}
             <button type="button" className="btn btn-primary" onClick={apply}>
@@ -170,7 +164,7 @@ export function Assistant() {
           <textarea
             id="ai-message"
             className="input"
-            rows={2}
+            rows={1}
             value={input}
             onChange={(event) => setInput(event.target.value)}
             onKeyDown={(event) => {
@@ -179,7 +173,7 @@ export function Assistant() {
                 event.currentTarget.form?.requestSubmit();
               }
             }}
-            placeholder="e.g. Complete my reading task and plan study time tomorrow"
+            placeholder="Ask Trackly AI…"
           />
           <button className="btn btn-primary" type="submit" disabled={loading || !input.trim()}>
             {loading ? 'Thinking…' : 'Send'}

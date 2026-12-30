@@ -1,4 +1,4 @@
-import { localDate, friendlyDate } from '../utils/date';
+import { addDays, friendlyDate, localDate, sameEvent, weekStart } from '../utils/date';
 import { quoteOfTheDay } from '../utils/quotes';
 import { useAuth } from '../contexts/AuthContext';
 import { useCloudSync } from '../contexts/CloudSync';
@@ -27,26 +27,53 @@ export function Dashboard() {
   const { status } = useCloudSync();
   const firstName =
     user?.user_metadata?.full_name?.split(' ')[0] || user?.email?.split('@')[0] || 'there';
-  const { tasks, habits, schedule, toggleHabit } = useTracklyStore();
+  const { tasks, habits, schedule, preferences, toggleHabit } = useTracklyStore();
   const today = localDate();
+  const now = new Date();
   const pending = tasks.filter((task) => task.status !== 'done' && !task.archived);
   const done = tasks.filter((task) => task.status === 'done').length;
   const streak = activityStreak(habits.flatMap((habit) => habit.completed));
-  const classes = schedule.filter((item) => item.day === new Date().getDay()).slice(0, 3);
+  const classes = schedule
+    .filter((item) => sameEvent(item, now))
+    .sort((a, b) => a.start.localeCompare(b.start))
+    .slice(0, 3);
   const completedToday = habits.filter((habit) => habit.completed.includes(today)).length;
+  const weekStartDate = weekStart(now, preferences.weekStartsMonday);
   const week = Array.from({ length: 7 }, (_, index) => {
-    const date = new Date();
-    date.setDate(date.getDate() - (6 - index));
+    const date = addDays(weekStartDate, index);
     const key = localDate(date);
     return {
       key,
       label: new Intl.DateTimeFormat(undefined, { weekday: 'short' }).format(date),
       value:
-        schedule.filter((item) => (item.date ? item.date === key : item.day === date.getDay()))
-          .length + tasks.filter((task) => task.due === key).length,
+        schedule.filter((item) => sameEvent(item, date)).length +
+        tasks.filter((task) => task.due === key).length,
     };
   });
   const maxWeek = Math.max(1, ...week.map((day) => day.value));
+  const reminderItems = [
+    ...(preferences.reminders.classes && classes[0]
+      ? [`Class today: ${classes[0].title} at ${classes[0].start}`]
+      : []),
+    ...(preferences.reminders.tasks
+      ? pending
+          .filter((task) => task.due === today)
+          .slice(0, 2)
+          .map((task) => `Due today: ${task.title}`)
+      : []),
+    ...(preferences.reminders.overdue
+      ? pending
+          .filter((task) => task.due < today)
+          .slice(0, 2)
+          .map((task) => `Overdue: ${task.title}`)
+      : []),
+    ...(preferences.reminders.habits
+      ? habits
+          .filter((habit) => !habit.completed.includes(today))
+          .slice(0, 2)
+          .map((habit) => `Check in: ${habit.name}`)
+      : []),
+  ];
   const title = `Good ${new Date().getHours() < 12 ? 'morning' : new Date().getHours() < 17 ? 'afternoon' : 'evening'}, ${firstName}.`;
   const actions = (
     <>
@@ -67,6 +94,21 @@ export function Dashboard() {
       ) : (
         <>
           <RealtimeSchedule />
+          {reminderItems.length > 0 && (
+            <section className="card reminder-center" aria-label="Gentle reminders">
+              <div className="card-heading">
+                <div>
+                  <h2>Gentle reminders</h2>
+                  <p className="muted">A few prompts based on your reminder settings.</p>
+                </div>
+              </div>
+              <ul>
+                {reminderItems.map((item, index) => (
+                  <li key={`${index}-${item}`}>{item}</li>
+                ))}
+              </ul>
+            </section>
+          )}
           <div className="dashboard-grid">
             <section className="card dash-card today-rhythm">
               <div className="card-heading">

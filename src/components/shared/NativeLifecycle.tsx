@@ -23,6 +23,49 @@ export function NativeLifecycle() {
     navigateRef.current = navigate;
   }, [location, navigate]);
 
+  // Keep layout clearance tied to the visible viewport when a software keyboard opens.
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!viewport) return;
+    let restingHeight = window.innerHeight;
+
+    const updateHeight = () => {
+      document.documentElement.style.setProperty(
+        '--app-viewport-height',
+        `${viewport.height}px`,
+      );
+    };
+    const update = () => {
+      updateHeight();
+      if (isNativePlatform()) return;
+      const active = document.activeElement;
+      const editing =
+        active instanceof HTMLElement &&
+        ['INPUT', 'TEXTAREA', 'SELECT'].includes(active.tagName);
+      if (!editing) {
+        restingHeight = viewport.height;
+        document.body.classList.remove('keyboard-open');
+        return;
+      }
+      const keyboardOpen = viewport.height < restingHeight - 120;
+      document.body.classList.toggle('keyboard-open', keyboardOpen);
+      if (!keyboardOpen) restingHeight = viewport.height;
+    };
+
+    viewport.addEventListener('resize', update);
+    window.addEventListener('resize', update);
+    document.addEventListener('focusin', update);
+    document.addEventListener('focusout', update);
+    update();
+    return () => {
+      viewport.removeEventListener('resize', update);
+      window.removeEventListener('resize', update);
+      document.removeEventListener('focusin', update);
+      document.removeEventListener('focusout', update);
+      document.body.classList.remove('keyboard-open');
+    };
+  }, []);
+
   // The native splash remains visible until real session initialization settles.
   useEffect(() => {
     if (!isAndroidPlatform() || loading) return;

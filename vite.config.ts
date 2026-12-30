@@ -56,6 +56,6 @@ function publicRuntimeConfig(): Plugin {
 
 export default defineConfig({
   plugins: [react(), publicRuntimeConfig()],
-  server: { port: 5173 },
+  server: { port: 5173, allowedHosts: ['.e2b.app'] },
   build: { target: 'es2020', sourcemap: false },
 });

@@ -8,11 +8,9 @@ import { useCloudSync } from '../contexts/CloudSync';
 import { Plus, ChevronLeft, ChevronRight, Trash2 } from '../components/shared/Icons';
 import { AISchedule } from '../components/timetable/AISchedule';
 import type { ScheduleItem } from '../types';
-import { localDate } from '../utils/date';
+import { addDays, getEventDate, localDate, sameEvent, weekStart } from '../utils/date';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import { COMPACT_CALENDAR_MAX_WIDTH } from '../utils/responsive';
-
-const names = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 type View = 'day' | 'week' | 'month' | 'agenda';
 
@@ -39,28 +37,9 @@ const timeFromMinutes = (minutes: number) => {
   ).padStart(2, '0')}`;
 };
 
-const addDays = (date: Date, amount: number) => {
-  const result = new Date(date);
-  result.setDate(result.getDate() + amount);
-  return result;
-};
-
-const weekStart = (date: Date) => addDays(date, -date.getDay());
-
-const sameEvent = (item: Pick<ScheduleItem, 'date' | 'day'>, date: Date) => {
-  return item.date ? item.date === localDate(date) : item.day === date.getDay();
-};
-
-const getEventDate = (item: ScheduleItem, referenceDate: Date) => {
-  if (item.date) {
-    return item.date;
-  }
-
-  return localDate(addDays(weekStart(referenceDate), item.day));
-};
-
 export function Timetable() {
-  const { schedule, tasks, addSchedule, updateSchedule, deleteSchedule } = useTracklyStore();
+  const { schedule, tasks, preferences, addSchedule, updateSchedule, deleteSchedule } =
+    useTracklyStore();
   const { status: cloudStatus } = useCloudSync();
 
   const [view, setView] = useState<View>('week');
@@ -79,7 +58,13 @@ export function Timetable() {
 
   const today = localDate();
 
-  const week = useMemo(() => names.map((_, index) => addDays(weekStart(cursor), index)), [cursor]);
+  const week = useMemo(
+    () =>
+      Array.from({ length: 7 }, (_, index) =>
+        addDays(weekStart(cursor, preferences.weekStartsMonday), index),
+      ),
+    [cursor, preferences.weekStartsMonday],
+  );
 
   const range =
     view === 'month'
@@ -139,10 +124,10 @@ export function Timetable() {
   const calendarDays = useMemo(() => {
     const first = new Date(cursor.getFullYear(), cursor.getMonth(), 1);
 
-    const startOfCalendar = weekStart(first);
+    const startOfCalendar = weekStart(first, preferences.weekStartsMonday);
 
     return Array.from({ length: 42 }, (_, index) => addDays(startOfCalendar, index));
-  }, [cursor]);
+  }, [cursor, preferences.weekStartsMonday]);
 
   const handleDelete = () => {
     if (!selected) return;
@@ -226,6 +211,7 @@ export function Timetable() {
             schedule={schedule}
             tasks={tasks}
             onEdit={setSelected}
+            mondayStart={preferences.weekStartsMonday}
             onMove={(id, changes) => updateSchedule(id, changes)}
           />
         ))}
@@ -280,7 +266,10 @@ export function Timetable() {
               className="input"
               type="date"
               aria-label="Session date"
-              value={selected.date || localDate(addDays(weekStart(cursor), selected.day))}
+              value={
+                selected.date ||
+                getEventDate(selected, cursor, preferences.weekStartsMonday)
+              }
               onChange={(event) => {
                 const value = event.target.value;
 
@@ -509,6 +498,7 @@ function WeekGrid({
   tasks,
   onEdit,
   onMove,
+  mondayStart,
 }: {
   dates: Date[];
   today: string;
@@ -521,6 +511,7 @@ function WeekGrid({
   }>;
   onEdit: (item: ScheduleItem) => void;
   onMove: (id: string, changes: Partial<ScheduleItem>) => void;
+  mondayStart: boolean;
 }) {
   const now = new Date();
   const current = now.getHours() * 60 + now.getMinutes();
@@ -531,12 +522,12 @@ function WeekGrid({
         <div className="timetable-head">
           <div />
 
-          {dates.map((date, index) => (
+          {dates.map((date) => (
             <div
               key={localDate(date)}
               className={'day-head ' + (localDate(date) === today ? 'today' : '')}
             >
-              {names[index]}
+              {new Intl.DateTimeFormat(undefined, { weekday: 'short' }).format(date)}
 
               <div>{date.getDate()}</div>
             </div>
@@ -574,7 +565,7 @@ function WeekGrid({
             ))}
 
             {schedule.map((item) => {
-              const eventDate = getEventDate(item, dates[0]);
+              const eventDate = getEventDate(item, dates[0], mondayStart);
 
               const column = dates.findIndex((date) => localDate(date) === eventDate);
 
@@ -882,8 +873,10 @@ function MonthView({
   return (
     <section className="card month-view">
       <div className="month-head">
-        {names.map((day) => (
-          <b key={day}>{day}</b>
+        {days.slice(0, 7).map((date) => (
+          <b key={localDate(date)}>
+            {new Intl.DateTimeFormat(undefined, { weekday: 'short' }).format(date)}
+          </b>
         ))}
       </div>
 

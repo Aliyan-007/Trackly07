@@ -12,14 +12,18 @@ import {
   Activity,
   Moon,
   Trash2,
+  Pencil,
 } from '../components/shared/Icons';
 import { localDate } from '../utils/date';
 import { quoteOfTheDay } from '../utils/quotes';
 import type { Habit } from '../types';
 
-const dates = Array.from({ length: 28 }, (_, index) =>
-  localDate(new Date(Date.now() - (27 - index) * 86400000)),
-);
+const recentDates = () =>
+  Array.from({ length: 28 }, (_, index) => {
+    const date = new Date();
+    date.setDate(date.getDate() - (27 - index));
+    return localDate(date);
+  });
 const suggestions = [
   ['Deep study', 'BookOpen', '#7c6ee6'],
   ['Read 20 minutes', 'BookOpen', '#bd8b55'],
@@ -46,14 +50,20 @@ const currentStreak = (completed: string[]) => {
 };
 
 export function Habits() {
-  const { habits, toggleHabit, addHabit, addSchedule, deleteHabit } = useTracklyStore();
+  const { habits, toggleHabit, addHabit, updateHabit, addSchedule, deleteHabit } =
+    useTracklyStore();
   const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState<Habit | null>(null);
   const [name, setName] = useState('');
+  const [editName, setEditName] = useState('');
+  const [editColor, setEditColor] = useState('#7c6ee6');
+  const [editTarget, setEditTarget] = useState(5);
   const [scheduleIt, setScheduleIt] = useState(false);
   const [day, setDay] = useState(1);
   const [start, setStart] = useState('18:00');
   const [deleting, setDeleting] = useState<Pick<Habit, 'id' | 'name'> | null>(null);
   const today = localDate();
+  const dates = recentDates();
   const quote = quoteOfTheDay();
 
   const addSuggestion = (habit: string, color: string) => {
@@ -141,6 +151,18 @@ export function Habits() {
                 </div>
                 <div className="habit-card-actions">
                   <button
+                    aria-label={`Edit ${habit.name}`}
+                    className="icon-button"
+                    onClick={() => {
+                      setEditing(habit);
+                      setEditName(habit.name);
+                      setEditColor(habit.color);
+                      setEditTarget(habit.target);
+                    }}
+                  >
+                    <Pencil size={18} />
+                  </button>
+                  <button
                     aria-label={`Delete ${habit.name}`}
                     className="icon-button danger"
                     onClick={() => setDeleting({ id: habit.id, name: habit.name })}
@@ -226,7 +248,7 @@ export function Habits() {
                   color: '#7c6ee6',
                   location: 'Habit session',
                   linkedHabitId: id,
-                } as never);
+                });
               setAdding(false);
               setName('');
               setScheduleIt(false);
@@ -279,6 +301,64 @@ export function Habits() {
               </div>
             )}
             <button className="btn btn-primary">Create habit</button>
+          </form>
+        </Modal>
+      )}
+
+      {editing && (
+        <Modal
+          title="Edit habit"
+          onClose={() => setEditing(null)}
+        >
+          <form
+            className="stack-form"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const nextName = editName.trim();
+              if (!nextName) return;
+              updateHabit(editing.id, {
+                name: nextName,
+                color: editColor,
+                target: Math.max(1, editTarget),
+              });
+              setEditing(null);
+            }}
+          >
+            <label>
+              Habit name
+              <input
+                className="input"
+                autoFocus
+                required
+                value={editName}
+                onChange={(event) => setEditName(event.target.value)}
+              />
+            </label>
+            <div className="form-row">
+              <label>
+                Color
+                <input
+                  className="input"
+                  type="color"
+                  value={editColor}
+                  onChange={(event) => setEditColor(event.target.value)}
+                  aria-label="Habit color"
+                />
+              </label>
+              <label>
+                Weekly target
+                <input
+                  className="input"
+                  type="number"
+                  min={1}
+                  max={7}
+                  required
+                  value={editTarget}
+                  onChange={(event) => setEditTarget(Number(event.target.value))}
+                />
+              </label>
+            </div>
+            <button className="btn btn-primary">Save habit</button>
           </form>
         </Modal>
       )}

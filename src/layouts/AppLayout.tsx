@@ -81,7 +81,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
         </div>
       </aside>
 
-      <main className="app-main">
+      <main className={`app-main${location === '/assistant' ? ' ai-main' : ''}`}>
         {(cloudError || !online) && (
           <CloudNotice
             message={
@@ -155,14 +155,16 @@ export function Page({
   eyebrow,
   actions,
   children,
+  className,
 }: {
   title: string;
   eyebrow?: string;
   actions?: ReactNode;
   children: ReactNode;
+  className?: string;
 }) {
   return (
-    <div className="page-content fade-in">
+    <div className={`page-content fade-in${className ? ` ${className}` : ''}`}>
       <header className="page-header">
         <div className="page-heading">
           {eyebrow && <div className="page-eyebrow">{eyebrow}</div>}

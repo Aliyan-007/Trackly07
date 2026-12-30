@@ -10,8 +10,24 @@ import { ProfileSkeleton } from '../components/shared/Feedback';
 import { Download, LogOut } from '../components/shared/Icons';
 import { downloadBlob } from '../services/download';
 
+const reminderLabels: Record<string, string> = {
+  classes: 'Classes',
+  tasks: 'Tasks due today',
+  habits: 'Habit check-ins',
+  overdue: 'Overdue tasks',
+};
+
 export function Settings() {
-  const { preferences, setPreferences, tasks, habits, schedule, reset } = useTracklyStore();
+  const {
+    preferences,
+    setPreferences,
+    tasks,
+    habits,
+    schedule,
+    notes,
+    journalEntries,
+    reset,
+  } = useTracklyStore();
   const { user, updateProfile, signOut, configured } = useAuth();
   const { status } = useCloudSync();
   const [editing, setEditing] = useState(false);
@@ -34,7 +50,7 @@ export function Settings() {
     setExporting(true);
     showNotice('');
     try {
-      const data = { tasks, habits, schedule, preferences };
+      const data = { tasks, habits, schedule, notes, journalEntries, preferences };
       const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
       showNotice(await downloadBlob(blob, 'trackly-backup.json', 'application/json'));
     } catch (error) {
@@ -100,12 +116,27 @@ export function Settings() {
           </section>
 
           <section className="card settings-section">
+            <h2>Calendar</h2>
+            <p className="muted">Choose how weeks are displayed in your timetable.</p>
+            <label className="checkbox-label reminder-row">
+              <span>Week starts on Monday</span>
+              <input
+                type="checkbox"
+                checked={preferences.weekStartsMonday}
+                onChange={(event) =>
+                  setPreferences({ weekStartsMonday: event.target.checked })
+                }
+              />
+            </label>
+          </section>
+
+          <section className="card settings-section">
             <h2>Gentle reminders</h2>
             <p className="muted">Choose which reminders you want to keep.</p>
             <div className="reminder-list">
               {Object.entries(preferences.reminders).map(([key, value]) => (
                 <label className="checkbox-label reminder-row" key={key}>
-                  <span>{key.replace(/([A-Z])/g, ' $1')}</span>
+                  <span>{reminderLabels[key] || key}</span>
                   <input
                     type="checkbox"
                     checked={value}
