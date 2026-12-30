@@ -266,10 +266,7 @@ export function Timetable() {
               className="input"
               type="date"
               aria-label="Session date"
-              value={
-                selected.date ||
-                getEventDate(selected, cursor, preferences.weekStartsMonday)
-              }
+              value={selected.date || getEventDate(selected, cursor, preferences.weekStartsMonday)}
               onChange={(event) => {
                 const value = event.target.value;
 
@@ -895,22 +892,33 @@ function MonthView({
               onClick={() => onPick(date)}
               key={localDate(date)}
             >
-              <span>{date.getDate()}</span>
+              <span className="month-day-number">
+                {date.getDate()}
+                <small className="month-day-label">
+                  {new Intl.DateTimeFormat(undefined, {
+                    weekday: 'short',
+                    month: 'short',
+                    day: 'numeric',
+                  }).format(date)}
+                </small>
+              </span>
 
-              {items.slice(0, 2).map((event) => (
-                <i
-                  key={event.id}
-                  style={{
-                    background: event.color,
-                  }}
-                >
-                  {event.title}
-                </i>
-              ))}
+              <span className="month-day-events">
+                {items.slice(0, 2).map((event) => (
+                  <i
+                    key={event.id}
+                    style={{
+                      background: event.color,
+                    }}
+                  >
+                    {event.title}
+                  </i>
+                ))}
 
-              {due.slice(0, 1).map((task) => (
-                <em key={task.id}>• {task.title}</em>
-              ))}
+                {due.slice(0, 1).map((task) => (
+                  <em key={task.id}>• {task.title}</em>
+                ))}
+              </span>
             </button>
           );
         })}

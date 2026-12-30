@@ -17,7 +17,7 @@ import { ColdStartGate } from './components/shared/ColdStartGate';
 import { WebAuthCallback } from './components/shared/WebAuthCallback';
 import { StatusBar, Style } from '@capacitor/status-bar';
 import { isAndroidPlatform } from './services/platform';
-import { StartupScreen, SkeletonBlock } from './components/shared/Feedback';
+import { StartupScreen, LoadingState } from './components/shared/Feedback';
 
 const Dashboard = lazy(() =>
   import('./pages/Dashboard').then((module) => ({ default: module.Dashboard })),
@@ -88,14 +88,7 @@ function Routes() {
     <>
       <Theme />
       <CloudSync>
-        <Suspense
-          fallback={
-            <div className="app-loading" role="status">
-              <SkeletonBlock className="skeleton-title" />
-              <span>Loading this section…</span>
-            </div>
-          }
-        >
+        <Suspense fallback={<LoadingState />}>
           <Switch>
             <Route path="/" component={Landing} />
             <Route path="/auth-choice" component={AuthChoice} />

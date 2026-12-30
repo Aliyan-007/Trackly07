@@ -45,4 +45,11 @@ export {
   StickyNote,
   BookHeart,
   Files,
+  MessageSquare,
+  Send,
+  PlusCircle,
+  ChevronDown,
+  ExternalLink,
+  Share,
+  Filter,
 } from 'lucide-react';

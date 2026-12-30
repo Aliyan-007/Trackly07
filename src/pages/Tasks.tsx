@@ -5,6 +5,7 @@ import { Page } from '../layouts/AppLayout';
 import { useTracklyStore } from '../stores/useTracklyStore';
 import { Modal } from '../components/ui/Modal';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
+import { EmptyState } from '../components/shared/Feedback';
 import { Plus, Search, Trash2, PanelRight } from '../components/shared/Icons';
 import type { Priority, Task } from '../types';
 
@@ -154,59 +155,80 @@ export function Tasks() {
           </label>
         </div>
 
-        {(['doing', 'todo', 'done'] as const).map((status) => {
-          const rows = list.filter((task) => task.status === status);
-          return (
-            <section key={status} className="task-group" aria-labelledby={`task-group-${status}`}>
-              <h2 className="task-group-heading" id={`task-group-${status}`}>
-                {status === 'doing' ? 'In progress' : status === 'todo' ? 'Up next' : 'Completed'}{' '}
-                <span>({rows.length})</span>
-              </h2>
-              {rows.map((task) => (
-                <div key={task.id} className="task-row" data-status={task.status}>
-                  <button
-                    aria-label={`${task.status === 'done' ? 'Reopen' : 'Complete'} ${task.title}`}
-                    aria-pressed={task.status === 'done'}
-                    className={'task-toggle' + (task.status === 'done' ? ' completed' : '')}
-                    onClick={() =>
-                      updateTask(task.id, { status: task.status === 'done' ? 'todo' : 'done' })
-                    }
-                  >
-                    {task.status === 'done' ? '✓' : ''}
-                  </button>
-                  <button
-                    type="button"
-                    className="task-info"
-                    aria-label={`Edit task: ${task.title}`}
-                    onClick={() => setSelected(task)}
-                  >
-                    <span className="task-title">{task.title}</span>
-                    <span className="muted task-meta">
-                      {task.subject} · due {task.due}
+        {!list.length && (
+          <EmptyState
+            title={tasks.length ? 'No tasks match this view.' : 'A clear list starts here.'}
+            description={
+              tasks.length
+                ? 'Try another search or clear the filter to see your work.'
+                : 'Add the next thing that matters and Trackly will keep it in one place.'
+            }
+            action={tasks.length ? 'Clear filters' : 'Add your first task'}
+            onAction={() => {
+              if (tasks.length) {
+                setQuery('');
+                setFilter('all');
+              } else {
+                setAdd(true);
+              }
+            }}
+          />
+        )}
+
+        {list.length > 0 &&
+          (['doing', 'todo', 'done'] as const).map((status) => {
+            const rows = list.filter((task) => task.status === status);
+            return (
+              <section key={status} className="task-group" aria-labelledby={`task-group-${status}`}>
+                <h2 className="task-group-heading" id={`task-group-${status}`}>
+                  {status === 'doing' ? 'In progress' : status === 'todo' ? 'Up next' : 'Completed'}{' '}
+                  <span>({rows.length})</span>
+                </h2>
+                {rows.map((task) => (
+                  <div key={task.id} className="task-row" data-status={task.status}>
+                    <button
+                      aria-label={`${task.status === 'done' ? 'Reopen' : 'Complete'} ${task.title}`}
+                      aria-pressed={task.status === 'done'}
+                      className={'task-toggle' + (task.status === 'done' ? ' completed' : '')}
+                      onClick={() =>
+                        updateTask(task.id, { status: task.status === 'done' ? 'todo' : 'done' })
+                      }
+                    >
+                      {task.status === 'done' ? '✓' : ''}
+                    </button>
+                    <button
+                      type="button"
+                      className="task-info"
+                      aria-label={`Edit task: ${task.title}`}
+                      onClick={() => setSelected(task)}
+                    >
+                      <span className="task-title">{task.title}</span>
+                      <span className="muted task-meta">
+                        {task.subject} · due {task.due}
+                      </span>
+                    </button>
+                    <span className={`pill task-priority ${priorityClass[task.priority]}`}>
+                      {task.priority}
                     </span>
-                  </button>
-                  <span className={`pill task-priority ${priorityClass[task.priority]}`}>
-                    {task.priority}
-                  </span>
-                  <button
-                    onClick={() => setSelected(task)}
-                    aria-label={`Open ${task.title}`}
-                    className="task-open"
-                  >
-                    <PanelRight size={19} />
-                  </button>
-                </div>
-              ))}
-              {!rows.length && (
-                <p className="task-empty muted">
-                  {query || filter !== 'all'
-                    ? 'No tasks match this view. Try clearing the filter.'
-                    : 'Nothing here yet.'}
-                </p>
-              )}
-            </section>
-          );
-        })}
+                    <button
+                      onClick={() => setSelected(task)}
+                      aria-label={`Open ${task.title}`}
+                      className="task-open"
+                    >
+                      <PanelRight size={19} />
+                    </button>
+                  </div>
+                ))}
+                {!rows.length && (
+                  <p className="task-empty muted">
+                    {query || filter !== 'all'
+                      ? 'No tasks match this view. Try clearing the filter.'
+                      : 'Nothing here yet.'}
+                  </p>
+                )}
+              </section>
+            );
+          })}
       </div>
 
       {add && <TaskForm onClose={() => setAdd(false)} />}

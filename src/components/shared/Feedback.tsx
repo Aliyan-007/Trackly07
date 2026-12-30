@@ -42,6 +42,40 @@ export function SkeletonBlock({ className = '' }: { className?: string }) {
   return <span className={`skeleton ${className}`} aria-hidden="true" />;
 }
 
+export function LoadingState({ label = 'Loading this section…' }: { label?: string }) {
+  return (
+    <div className="loading-state app-loading" role="status">
+      <span className="loading-spinner" aria-hidden="true" />
+      <h2 className="serif">{label}</h2>
+      <p>Your workspace will be ready in a moment.</p>
+    </div>
+  );
+}
+
+export function EmptyState({
+  title,
+  description,
+  action,
+  onAction,
+}: {
+  title: string;
+  description: string;
+  action?: string;
+  onAction?: () => void;
+}) {
+  return (
+    <div className="empty-state" role="status">
+      <h2 className="serif">{title}</h2>
+      <p>{description}</p>
+      {action && onAction && (
+        <button type="button" className="btn btn-primary" onClick={onAction}>
+          {action}
+        </button>
+      )}
+    </div>
+  );
+}
+
 export function DashboardSkeleton() {
   return (
     <div className="skeleton-page" role="status" aria-label="Loading dashboard">

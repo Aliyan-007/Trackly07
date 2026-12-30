@@ -22,7 +22,7 @@ import {
 import { Modal } from '../components/ui/Modal';
 
 const nav = [
-  { href: '/app', label: 'Overview', Icon: LayoutDashboard },
+  { href: '/app', label: 'Today', Icon: LayoutDashboard },
   { href: '/timetable', label: 'Timetable', Icon: CalendarDays },
   { href: '/tasks', label: 'Tasks', Icon: CheckSquare },
   { href: '/habits', label: 'Habits', Icon: BookOpen },
@@ -82,11 +82,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
           <img src={logo} className="brand-logo" alt="" />
           <b>Trackly</b>
         </Link>
-        <Link
-          href="/settings"
-          className="icon-button mobile-settings-button"
-          aria-label="Settings"
-        >
+        <Link href="/settings" className="icon-button mobile-settings-button" aria-label="Settings">
           <Settings size={21} aria-hidden="true" />
         </Link>
       </header>

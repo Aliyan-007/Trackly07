@@ -3,6 +3,7 @@ import { ContextualAI } from '../components/shared/ContextualAI';
 import { Page } from '../layouts/AppLayout';
 import { Plus, Trash2 } from '../components/shared/Icons';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
+import { EmptyState } from '../components/shared/Feedback';
 import { useTracklyStore } from '../stores/useTracklyStore';
 import type { Note } from '../types';
 
@@ -111,12 +112,12 @@ export function Notes() {
               />
             </>
           ) : (
-            <div className="empty-workspace">
-              <h2 className="serif">A blank page is a good place to begin.</h2>
-              <button className="btn btn-primary" onClick={add}>
-                Create your first note
-              </button>
-            </div>
+            <EmptyState
+              title="A blank page is a good place to begin."
+              description="Capture a thought, a lecture, or a next step. Your notes stay in this workspace."
+              action="Create your first note"
+              onAction={add}
+            />
           )}
         </section>
       </div>

@@ -3,6 +3,7 @@ import { ContextualAI } from '../components/shared/ContextualAI';
 import { Page } from '../layouts/AppLayout';
 import { Plus, Trash2 } from '../components/shared/Icons';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
+import { EmptyState } from '../components/shared/Feedback';
 import { useTracklyStore } from '../stores/useTracklyStore';
 import type { JournalEntry } from '../types';
 
@@ -47,9 +48,7 @@ export function Journal() {
     setActive(item.id);
   };
   const update = (patch: Partial<JournalEntry>) =>
-    setJournalEntries(
-      entries.map((item) => (item.id === active ? { ...item, ...patch } : item)),
-    );
+    setJournalEntries(entries.map((item) => (item.id === active ? { ...item, ...patch } : item)));
   const remove = () => {
     const remaining = entries.filter((item) => item.id !== active);
     setJournalEntries(remaining);
@@ -159,13 +158,12 @@ export function Journal() {
                 />
               </>
             ) : (
-              <div className="empty-workspace">
-                <h2 className="serif">Make room for your own voice.</h2>
-                <p>Your journal is private, personal, and shaped by this theme.</p>
-                <button className="btn btn-primary" onClick={add}>
-                  Write today
-                </button>
-              </div>
+              <EmptyState
+                title="Make room for your own voice."
+                description="Your journal is private, personal, and shaped by this theme."
+                action="Write today"
+                onAction={add}
+              />
             )}
           </section>
         </div>

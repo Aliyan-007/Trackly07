@@ -21,7 +21,7 @@ export function Analytics() {
   if (!tasks.length && !habits.length && !schedule.length)
     return (
       <Page title="Insights" eyebrow="Built from your activity">
-        <section className="card empty-workspace">
+        <section className="card empty-state" role="status">
           <h2 className="serif">Your story starts here.</h2>
           <p>
             Complete a task, check in with a habit, or schedule a study session. Your private

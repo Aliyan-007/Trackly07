@@ -219,7 +219,7 @@ export function Habits() {
         })}
       </div>
       {!habits.length && (
-        <div className="card empty-workspace">
+        <div className="card empty-state" role="status">
           <h2 className="serif">Start with one realistic routine.</h2>
           <p className="muted">Choose a suggestion above or create your own habit.</p>
         </div>
@@ -306,10 +306,7 @@ export function Habits() {
       )}
 
       {editing && (
-        <Modal
-          title="Edit habit"
-          onClose={() => setEditing(null)}
-        >
+        <Modal title="Edit habit" onClose={() => setEditing(null)}>
           <form
             className="stack-form"
             onSubmit={(event) => {
