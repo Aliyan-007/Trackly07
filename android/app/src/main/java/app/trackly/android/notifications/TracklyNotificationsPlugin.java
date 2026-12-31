@@ -2,6 +2,7 @@ package app.trackly.android.notifications;
 
 import android.Manifest;
 import android.os.Build;
+import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
@@ -30,7 +31,7 @@ public final class TracklyNotificationsPlugin extends Plugin {
             return;
         }
         try {
-            call.resolve(NotificationScheduler.replace(getContext(), ownerId, payload).toJson());
+            resolveResult(call, NotificationScheduler.replace(getContext(), ownerId, payload));
         } catch (Exception exception) {
             call.reject("Notification projection could not be saved");
         }
@@ -39,7 +40,7 @@ public final class TracklyNotificationsPlugin extends Plugin {
     @PluginMethod
     public void clear(PluginCall call) {
         try {
-            call.resolve(NotificationScheduler.cancel(getContext()).toJson());
+            resolveResult(call, NotificationScheduler.cancel(getContext()));
         } catch (Exception exception) {
             call.reject("Notifications could not be cleared");
         }
@@ -48,7 +49,7 @@ public final class TracklyNotificationsPlugin extends Plugin {
     @PluginMethod
     public void status(PluginCall call) {
         try {
-            call.resolve(NotificationScheduler.status(getContext()).toJson());
+            resolveResult(call, NotificationScheduler.status(getContext()));
         } catch (Exception exception) {
             call.reject("Notification status is unavailable");
         }
@@ -57,7 +58,7 @@ public final class TracklyNotificationsPlugin extends Plugin {
     @PluginMethod
     public void restore(PluginCall call) {
         try {
-            call.resolve(NotificationScheduler.reschedule(getContext()).toJson());
+            resolveResult(call, NotificationScheduler.reschedule(getContext()));
         } catch (Exception exception) {
             call.reject("Notifications could not be restored");
         }
@@ -67,7 +68,7 @@ public final class TracklyNotificationsPlugin extends Plugin {
     public void requestPermission(PluginCall call) {
         if (Build.VERSION.SDK_INT < 33 || NotificationScheduler.permissionGranted(getContext())) {
             try {
-                call.resolve(NotificationScheduler.reschedule(getContext()).toJson());
+                resolveResult(call, NotificationScheduler.reschedule(getContext()));
             } catch (Exception exception) {
                 call.reject("Notifications could not be restored");
             }
@@ -81,10 +82,15 @@ public final class TracklyNotificationsPlugin extends Plugin {
     @PermissionCallback
     public void permissionResult(PluginCall call) {
         try {
-            call.resolve(NotificationScheduler.reschedule(getContext()).toJson());
+            resolveResult(call, NotificationScheduler.reschedule(getContext()));
         } catch (Exception exception) {
             call.reject("Notification permission could not be applied");
         }
+    }
+
+    private static void resolveResult(PluginCall call, NotificationScheduler.Result result)
+            throws Exception {
+        call.resolve(JSObject.fromJSONObject(result.toJson()));
     }
 
     private static boolean validOwner(String value) {
