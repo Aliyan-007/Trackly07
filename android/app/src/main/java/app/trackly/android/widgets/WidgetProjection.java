@@ -30,16 +30,36 @@ final class WidgetProjection {
         if (!ownerId.equals(source.optString("ownerId", "")) || !validOwner(ownerId)) {
             throw new JSONException("owner mismatch");
         }
+        boolean syncEnabled = source.optBoolean("syncEnabled", false);
+        JSONObject categories = sanitizeCategories(source.optJSONObject("categories"));
         JSONObject out = new JSONObject();
         out.put("ownerId", ownerId);
         out.put("date", validDate(source.optString("date", "")) ? source.optString("date") : today());
         out.put("updatedAt", text(source, "updatedAt", nowIso(), 64));
         out.put("theme", validTheme(source.optString("theme", "light")));
-        out.put("stale", stale || source.optBoolean("stale", false));
-        out.put("tasks", sanitizeTasks(source.optJSONArray("tasks")));
-        out.put("habits", sanitizeHabits(source.optJSONArray("habits")));
-        out.put("events", sanitizeEvents(source.optJSONArray("events")));
-        out.put("calendar", sanitizeCalendar(source.optJSONObject("calendar")));
+        out.put("syncEnabled", syncEnabled);
+        out.put("categories", categories);
+        out.put("stale", stale || !syncEnabled || source.optBoolean("stale", false));
+        out.put(
+                "tasks",
+                syncEnabled && categories.optBoolean("tasks", false)
+                        ? sanitizeTasks(source.optJSONArray("tasks"))
+                        : new JSONArray());
+        out.put(
+                "habits",
+                syncEnabled && categories.optBoolean("habits", false)
+                        ? sanitizeHabits(source.optJSONArray("habits"))
+                        : new JSONArray());
+        out.put(
+                "events",
+                syncEnabled && categories.optBoolean("calendar", false)
+                        ? sanitizeEvents(source.optJSONArray("events"))
+                        : new JSONArray());
+        out.put(
+                "calendar",
+                syncEnabled && categories.optBoolean("calendar", false)
+                        ? sanitizeCalendar(source.optJSONObject("calendar"))
+                        : sanitizeCalendar(null));
         return out;
     }
 
@@ -49,18 +69,45 @@ final class WidgetProjection {
      */
     static JSONObject fromWorkspace(
             JSONObject payload, JSONObject current, String ownerId, boolean stale) throws JSONException {
+        boolean syncEnabled = current != null && current.optBoolean("syncEnabled", false);
+        JSONObject categories =
+                sanitizeCategories(current != null ? current.optJSONObject("categories") : null);
         JSONObject out = new JSONObject();
         out.put("ownerId", ownerId);
         out.put("date", today());
         out.put("updatedAt", nowIso());
         out.put("theme", current != null ? validTheme(current.optString("theme", "light")) : "light");
-        out.put("stale", stale);
-        out.put("tasks", sanitizeTasks(payload.optJSONArray("tasks")));
-        out.put("habits", habitsFromPayload(payload.optJSONArray("habits")));
-        out.put("events", current != null ? sanitizeEvents(current.optJSONArray("events")) : new JSONArray());
+        out.put("syncEnabled", syncEnabled);
+        out.put("categories", categories);
+        out.put("stale", stale || !syncEnabled);
+        out.put(
+                "tasks",
+                syncEnabled && categories.optBoolean("tasks", false)
+                        ? sanitizeTasks(payload.optJSONArray("tasks"))
+                        : new JSONArray());
+        out.put(
+                "habits",
+                syncEnabled && categories.optBoolean("habits", false)
+                        ? habitsFromPayload(payload.optJSONArray("habits"))
+                        : new JSONArray());
+        out.put(
+                "events",
+                syncEnabled && categories.optBoolean("calendar", false) && current != null
+                        ? sanitizeEvents(current.optJSONArray("events"))
+                        : new JSONArray());
         out.put(
                 "calendar",
-                sanitizeCalendar(current != null ? current.optJSONObject("calendar") : null));
+                syncEnabled && categories.optBoolean("calendar", false) && current != null
+                        ? sanitizeCalendar(current.optJSONObject("calendar"))
+                        : sanitizeCalendar(null));
+        return out;
+    }
+
+    private static JSONObject sanitizeCategories(JSONObject input) throws JSONException {
+        JSONObject out = new JSONObject();
+        out.put("tasks", input != null && input.optBoolean("tasks", false));
+        out.put("habits", input != null && input.optBoolean("habits", false));
+        out.put("calendar", input != null && input.optBoolean("calendar", false));
         return out;
     }
 

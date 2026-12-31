@@ -113,7 +113,10 @@ final class WidgetRenderer {
             int appWidgetId) {
         String owner = snapshot.optString("ownerId", "");
         boolean authenticated = authenticated(snapshot);
-        boolean stale = snapshot.optBoolean("stale", false) || !authenticated && owner.length() > 0;
+        boolean stale =
+                snapshot.optBoolean("stale", false)
+                        || !authenticated && owner.length() > 0
+                        || !snapshot.optBoolean("syncEnabled", false) && owner.length() > 0;
         if (!WidgetProjection.today().equals(snapshot.optString("date", ""))) stale = true;
         views.setInt(R.id.widget_root, "setBackgroundResource", theme.backgroundResource);
         String title =
@@ -427,6 +430,7 @@ final class WidgetRenderer {
         WidgetSession.Session session = WidgetSession.get();
         return session != null
                 && session.canWrite()
+                && snapshot.optBoolean("syncEnabled", false)
                 && session.ownerId.equals(snapshot.optString("ownerId", ""));
     }
 
@@ -514,6 +518,12 @@ final class WidgetRenderer {
             snapshot.put("date", WidgetProjection.today());
             snapshot.put("updatedAt", "");
             snapshot.put("theme", "light");
+            snapshot.put("syncEnabled", false);
+            JSONObject categories = new JSONObject();
+            categories.put("tasks", false);
+            categories.put("habits", false);
+            categories.put("calendar", false);
+            snapshot.put("categories", categories);
             snapshot.put("stale", true);
             snapshot.put("tasks", new JSONArray());
             snapshot.put("habits", new JSONArray());

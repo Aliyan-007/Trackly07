@@ -1,10 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { buildWidgetSnapshot } from '../src/utils/widgetProjection.ts';
-import {
-  parseWidgetDeepLink,
-  widgetRoute,
-} from '../src/utils/widgetDeepLink.ts';
+import { parseWidgetDeepLink, widgetRoute } from '../src/utils/widgetDeepLink.ts';
 
 const ownerId = '123e4567-e89b-42d3-a456-426614174000';
 const now = new Date(2026, 11, 28, 12, 0, 0);
@@ -42,7 +39,11 @@ const session = {
 test('widget projection contains real task and nearby habit fields only', () => {
   const snapshot = buildWidgetSnapshot({
     ownerId,
-    tasks: [task('task-1', 'Finish reading', today), task('old', 'Old done', '2026-12-01', 'done'), { ...task('archived', 'Hidden', today), archived: true }],
+    tasks: [
+      task('task-1', 'Finish reading', today),
+      task('old', 'Old done', '2026-12-01', 'done'),
+      { ...task('archived', 'Hidden', today), archived: true },
+    ],
     habits: [habit([today, '2026-12-27', '2026-01-01'])],
     schedule: [],
     now,
@@ -54,7 +55,13 @@ test('widget projection contains real task and nearby habit fields only', () => 
   assert.deepEqual(snapshot.habits[0].completedDates, ['2026-12-27', today]);
   assert.equal('completed' in snapshot.habits[0], false);
   const serialized = JSON.stringify(snapshot);
-  for (const forbidden of ['notes', 'journalEntries', 'access_token', 'refresh_token', 'password']) {
+  for (const forbidden of [
+    'notes',
+    'journalEntries',
+    'access_token',
+    'refresh_token',
+    'password',
+  ]) {
     assert.equal(serialized.includes(forbidden), false);
   }
 });
@@ -79,10 +86,31 @@ test('local and Google occurrences are deduplicated while both sources remain vi
     now,
     calendar: { configured: true, connected: true },
   });
-  const occurrences = snapshot.events.filter((event) => event.date === today && event.title === session.title);
+  const occurrences = snapshot.events.filter(
+    (event) => event.date === today && event.title === session.title,
+  );
   assert.equal(occurrences.length, 1);
   assert.equal(occurrences[0].source, 'local');
   assert.deepEqual(new Set(occurrences[0].sources), new Set(['local', 'google']));
+});
+
+test('widget category opt-outs remain effective in the projection', () => {
+  const snapshot = buildWidgetSnapshot({
+    ownerId,
+    tasks: [task('task-1', 'Finish reading', today)],
+    habits: [habit([])],
+    schedule: [session],
+    googleEvents: [],
+    now,
+    calendar: { configured: true, connected: true },
+    widgetSync: { enabled: true, tasks: false, habits: false, calendar: false },
+  });
+  assert.equal(snapshot.syncEnabled, true);
+  assert.deepEqual(snapshot.categories, { tasks: false, habits: false, calendar: false });
+  assert.deepEqual(snapshot.tasks, []);
+  assert.deepEqual(snapshot.habits, []);
+  assert.deepEqual(snapshot.events, []);
+  assert.equal(snapshot.calendar.connected, false);
 });
 
 test('all-day events and safe disconnected or expired calendar states are preserved', () => {
@@ -142,7 +170,9 @@ test('widget deep links accept only the explicit credential-free contract', () =
     action: 'toggle',
   });
   assert.deepEqual(
-    parseWidgetDeepLink('trackly://widget/timetable?date=2026-12-28&event=local:session-1:2026-12-28'),
+    parseWidgetDeepLink(
+      'trackly://widget/timetable?date=2026-12-28&event=local:session-1:2026-12-28',
+    ),
     { path: '/timetable', date: '2026-12-28', eventId: 'local:session-1:2026-12-28' },
   );
 });

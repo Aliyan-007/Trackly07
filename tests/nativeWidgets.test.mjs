@@ -12,9 +12,18 @@ const providers = [
 const manifest = read('android/app/src/main/AndroidManifest.xml');
 
 test('all four native AppWidgetProvider receivers and metadata are registered', () => {
-  assert.match(read('android/app/src/main/java/app/trackly/android/widgets/BaseWidgetProvider.java'), /extends AppWidgetProvider/);
-  assert.match(read('android/app/src/main/java/app/trackly/android/widgets/WidgetRenderer.java'), /RemoteViews/);
-  assert.match(read('android/app/src/main/java/app/trackly/android/widgets/WidgetRenderer.java'), /AppWidgetManager/);
+  assert.match(
+    read('android/app/src/main/java/app/trackly/android/widgets/BaseWidgetProvider.java'),
+    /extends AppWidgetProvider/,
+  );
+  assert.match(
+    read('android/app/src/main/java/app/trackly/android/widgets/WidgetRenderer.java'),
+    /RemoteViews/,
+  );
+  assert.match(
+    read('android/app/src/main/java/app/trackly/android/widgets/WidgetRenderer.java'),
+    /AppWidgetManager/,
+  );
   for (const [provider, metadata, layout] of providers) {
     assert.match(manifest, new RegExp(`\\.widgets\\.${provider}`));
     assert.match(manifest, new RegExp(`@xml/${metadata}`));
@@ -27,7 +36,10 @@ test('all four native AppWidgetProvider receivers and metadata are registered', 
     assert.match(info, /android:previewImage=/);
     assert.match(info, /android:resizeMode="horizontal\|vertical"/);
     assert.match(info, /android:updatePeriodMillis="0"/);
-    assert.match(read(`android/app/src/main/java/app/trackly/android/widgets/${provider}.java`), /extends BaseWidgetProvider/);
+    assert.match(
+      read(`android/app/src/main/java/app/trackly/android/widgets/${provider}.java`),
+      /extends BaseWidgetProvider/,
+    );
   }
 });
 
@@ -43,6 +55,18 @@ test('widget deep links are separate from unchanged OAuth and Calendar callbacks
   assert.match(links, /PendingIntent\.getBroadcast/);
 });
 
+test('native widget rebuilds preserve category consent and block stale opted-out intents', () => {
+  const projection = read(
+    'android/app/src/main/java/app/trackly/android/widgets/WidgetProjection.java',
+  );
+  const actions = read('android/app/src/main/java/app/trackly/android/widgets/WidgetActions.java');
+  assert.match(projection, /out\.put\("syncEnabled"/);
+  assert.match(projection, /sanitizeCategories/);
+  assert.match(projection, /categories\.optBoolean\("habits"/);
+  assert.match(actions, /consent\.optBoolean\("syncEnabled"/);
+  assert.match(actions, /taskAction \? "tasks" : "habits"/);
+});
+
 test('native widget code does not contain privileged backend configuration', () => {
   const native = [
     'TracklyWidgetsPlugin.java',
@@ -52,7 +76,11 @@ test('native widget code does not contain privileged backend configuration', () 
   ]
     .map((file) => read(`android/app/src/main/java/app/trackly/android/widgets/${file}`))
     .join('\n');
-  for (const forbidden of ['SUPABASE_SERVICE_ROLE_KEY', 'GOOGLE_CALENDAR_CLIENT_SECRET', 'GOOGLE_CALENDAR_ENCRYPTION_KEY']) {
+  for (const forbidden of [
+    'SUPABASE_SERVICE_ROLE_KEY',
+    'GOOGLE_CALENDAR_CLIENT_SECRET',
+    'GOOGLE_CALENDAR_ENCRYPTION_KEY',
+  ]) {
     assert.doesNotMatch(native, new RegExp(forbidden));
   }
   assert.match(native, /remove\("accessToken"\)/);

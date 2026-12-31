@@ -49,6 +49,21 @@ final class WidgetActions {
                             openFallback(context, taskAction, id);
                             return;
                         }
+                        JSONObject consent = WidgetCache.read(context);
+                        JSONObject categories =
+                                consent != null ? consent.optJSONObject("categories") : null;
+                        boolean categoryEnabled =
+                                consent != null
+                                        && consent.optBoolean("syncEnabled", false)
+                                        && categories != null
+                                        && categories.optBoolean(
+                                                taskAction ? "tasks" : "habits", false);
+                        if (!categoryEnabled) {
+                            // A stale widget intent must not fetch or write a category
+                            // that the user has since opted out of sharing.
+                            openFallback(context, taskAction, id);
+                            return;
+                        }
                         JSONObject payload =
                                 taskAction
                                         ? WidgetRepository.toggleTask(session, id)
