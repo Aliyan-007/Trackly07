@@ -27,6 +27,9 @@ public final class TracklyNotificationsPlugin extends Plugin {
         String ownerId = call.getString("ownerId", "");
         String payload = call.getString("payload", "");
         if (!validOwner(ownerId)) {
+            // Fail closed: a malformed identity must not leave the previous
+            // owner's alarms or posted details active.
+            NotificationScheduler.cancel(getContext());
             call.reject("Invalid notification owner");
             return;
         }

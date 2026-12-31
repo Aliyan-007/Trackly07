@@ -347,7 +347,7 @@ export function Habits() {
                 </label>
               </div>
             )}
-            <button className="btn btn-primary">Create habit</button>
+            <button className="btn btn-primary btn-add">Create habit</button>
           </form>
         </Modal>
       )}

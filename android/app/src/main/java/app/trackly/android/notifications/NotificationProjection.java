@@ -69,7 +69,7 @@ final class NotificationProjection {
                     && !category.equals("calendar") && !category.equals("general")) continue;
             if (!route.equals("/app") && !route.equals("/tasks")
                     && !route.equals("/habits") && !route.equals("/timetable")) continue;
-            if (!categoryFor(source).equals(category) || !routeFor(source).equals(route)) continue;
+            if (!validCategory(source, category) || !routeFor(source).equals(route)) continue;
             long startAt = item.optLong("startAt", 0);
             boolean absolute = item.optBoolean("absolute", false);
             if (absolute && startAt <= 0) continue;
@@ -86,17 +86,21 @@ final class NotificationProjection {
             clean.put("route", route);
             clean.put("repeat", item.optBoolean("repeat", false));
             clean.put("absolute", absolute);
+            clean.put("overdue", item.optBoolean("overdue", false));
             clean.put("allDay", item.optBoolean("allDay", false));
             out.put(clean);
         }
         return out;
     }
 
-    private static String categoryFor(String source) {
-        if (source.equals("task")) return "tasks";
-        if (source.equals("habit")) return "habits";
-        if (source.equals("calendar")) return "calendar";
-        return "general";
+    private static boolean validCategory(String source, String category) {
+        if (source.equals("task")) return category.equals("tasks");
+        if (source.equals("habit")) return category.equals("habits");
+        if (source.equals("calendar")) return category.equals("calendar");
+        // Task and habit summaries retain their own Android channel; only the
+        // general summary uses the general category.
+        return source.equals("summary")
+                && (category.equals("tasks") || category.equals("habits") || category.equals("general"));
     }
 
     private static String routeFor(String source) {

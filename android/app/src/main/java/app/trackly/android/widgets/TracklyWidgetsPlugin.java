@@ -7,6 +7,7 @@ import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import java.net.URI;
 import java.util.regex.Pattern;
+import org.json.JSONObject;
 
 /** Capacitor boundary between the authenticated React workspace and native widgets. */
 @CapacitorPlugin(name = "TracklyWidgets")
@@ -53,11 +54,40 @@ public final class TracklyWidgetsPlugin extends Plugin {
             WidgetRenderer.renderAll(getContext());
             call.resolve();
         } catch (Exception exception) {
+            // Fail closed on malformed identity/configuration/projection input;
+            // never leave the previous owner's volatile write session active.
+            WidgetSession.clear(getContext());
+            WidgetRenderer.renderAll(getContext());
             // Never include plugin input or a server/response body in errors.
             call.reject("Invalid or unavailable widget snapshot");
         } finally {
             call.getData().remove("accessToken");
         }
+    }
+
+    @PluginMethod
+    public void publishQuote(PluginCall call) {
+        String snapshot = call.getString("snapshot", "");
+        try {
+            if (snapshot.length() == 0 || snapshot.length() > 16 * 1024) {
+                throw new IllegalArgumentException();
+            }
+            JSONObject clean = DailyQuote.sanitize(snapshot, false);
+            if (!clean.optBoolean("enabled", false)) throw new IllegalArgumentException();
+            QuoteCache.write(getContext(), clean);
+            WidgetRenderer.renderAll(getContext());
+            call.resolve();
+        } catch (Exception exception) {
+            // Do not include quote input or any other plugin data in errors.
+            call.reject("Invalid or unavailable Daily Quote projection");
+        }
+    }
+
+    @PluginMethod
+    public void clearQuote(PluginCall call) {
+        QuoteCache.clear(getContext());
+        WidgetRenderer.renderAll(getContext());
+        call.resolve();
     }
 
     @PluginMethod

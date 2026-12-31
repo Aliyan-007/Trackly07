@@ -61,6 +61,14 @@ final class NotificationStore {
         return array(preferences(context).getString(POSTED, "[]"));
     }
 
+    static synchronized boolean wasPosted(Context context, int notificationId) {
+        JSONArray values = posted(context);
+        for (int index = 0; index < values.length(); index++) {
+            if (values.optInt(index, -1) == notificationId) return true;
+        }
+        return false;
+    }
+
     static synchronized void addPosted(Context context, int notificationId) throws JSONException {
         JSONArray values = posted(context);
         for (int index = 0; index < values.length(); index++) {

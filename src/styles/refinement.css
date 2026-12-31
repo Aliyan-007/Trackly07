@@ -2073,3 +2073,117 @@ input[type='checkbox'] {
 .settings-section .form-status {
   margin: 14px 0;
 }
+
+/* Centralized add-action and heading contracts. Orange is an accent, never a
+ * page background; alternate saved themes keep their own accent token. */
+:root {
+  --t-add-target: 48px;
+  --t-add-accent: var(--t-accent);
+  --t-on-add-accent: var(--t-on-accent);
+}
+.action-menu-trigger,
+.btn-add {
+  min-width: var(--t-add-target);
+  min-height: var(--t-add-target);
+  border-color: color-mix(in srgb, var(--t-add-accent) 72%, var(--t-border));
+  background: var(--t-add-accent);
+  color: var(--t-on-add-accent);
+  box-shadow: 0 3px 10px var(--t-glow);
+}
+.action-menu-trigger:hover,
+.btn-add:hover {
+  border-color: var(--t-add-accent);
+  background: color-mix(in srgb, var(--t-add-accent) 88%, var(--t-ink));
+  color: var(--t-on-add-accent);
+  box-shadow: 0 4px 14px var(--t-glow);
+}
+.action-menu-trigger:active,
+.btn-add:active {
+  transform: translateY(1px);
+  box-shadow: inset 0 0 0 1px var(--t-on-add-accent);
+}
+.action-menu-trigger:focus-visible,
+.btn-add:focus-visible {
+  outline: 3px solid var(--t-add-accent);
+  outline-offset: 3px;
+}
+.action-menu-trigger:disabled,
+.btn-add:disabled,
+.action-menu-trigger:disabled:hover,
+.btn-add:disabled:hover {
+  transform: none;
+  border-color: var(--t-border);
+  background: color-mix(in srgb, var(--t-primary) 12%, var(--t-surface));
+  color: var(--t-muted);
+  box-shadow: none;
+  cursor: not-allowed;
+}
+.action-menu-trigger svg,
+.btn-add svg {
+  width: 20px;
+  height: 20px;
+  flex: 0 0 20px;
+}
+.action-menu-item:focus-visible {
+  outline: 2px solid var(--t-accent);
+  outline-offset: -2px;
+}
+.action-menu-item:disabled {
+  color: var(--t-muted);
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+.suggestion {
+  min-height: 48px;
+}
+.suggestion > svg {
+  width: 20px;
+  height: 20px;
+  flex: 0 0 20px;
+  color: var(--t-accent);
+}
+
+/* High-contrast official-Google button; OAuth and deep links are untouched. */
+.btn-google.google-sign-in-button {
+  min-height: 52px;
+  border: 1px solid color-mix(in srgb, var(--t-ink) 42%, var(--t-border));
+  background: var(--t-surface);
+  color: var(--t-ink);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 10%);
+  font-weight: 750;
+}
+.btn-google.google-sign-in-button:hover {
+  border-color: var(--t-accent);
+  background: var(--t-accent-soft);
+  color: var(--t-ink);
+}
+.btn-google.google-sign-in-button:focus-visible {
+  outline: 3px solid var(--t-accent);
+  outline-offset: 3px;
+}
+.btn-google.google-sign-in-button:disabled {
+  border-color: var(--t-border);
+  color: var(--t-muted);
+  box-shadow: none;
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+.google-sign-in-button .google-g-icon {
+  width: 22px;
+  height: 22px;
+  flex-basis: 22px;
+}
+
+/* Keep headings and their action toolbar on one deliberate baseline. */
+.page-header {
+  align-items: center;
+}
+.page-heading {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  justify-content: center;
+}
+.page-actions {
+  align-items: center;
+}

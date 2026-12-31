@@ -73,7 +73,7 @@ export function TaskForm({ onClose }: { onClose: () => void }) {
             </select>
           </label>
         </div>
-        <button className="btn btn-primary" type="submit">
+        <button className="btn btn-primary btn-add" type="submit">
           Add task
         </button>
       </form>

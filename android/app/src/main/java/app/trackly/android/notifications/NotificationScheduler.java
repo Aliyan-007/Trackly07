@@ -139,6 +139,8 @@ final class NotificationScheduler {
                 Long trigger = nextTrigger(reminder, now);
                 if (trigger == null || trigger <= now) continue;
                 int requestCode = requestCode(payload, reminder);
+                if (!reminder.optBoolean("repeat", false)
+                        && NotificationStore.wasPosted(context, requestCode)) continue;
                 PendingIntent pendingIntent = reminderIntent(
                         context, requestCode, payload.optString("revision", ""));
                 // setWindow is deliberately inexact. No exact-alarm permission is requested.
@@ -246,6 +248,9 @@ final class NotificationScheduler {
         long eventStart = calendar.getTimeInMillis() + lead;
         long trigger = calendar.getTimeInMillis();
         if (trigger <= now) {
+            // Overdue items are useful at the next safe opportunity, not only
+            // when their original wall-clock deadline is still ahead.
+            if (reminder.optBoolean("overdue", false)) return now + 1000L;
             // If the lead elapsed but the event is still ahead, deliver promptly
             // instead of dropping the reminder or skipping a repeating occurrence.
             if (eventStart > now) return now + 1000L;

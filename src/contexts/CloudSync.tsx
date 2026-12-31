@@ -165,19 +165,23 @@ export function CloudSync({ children }: { children: ReactNode }) {
     const nextOwner = user?.id || 'demo';
     const current = useTracklyStore.getState();
     if (current.ownerId === nextOwner) return;
+    const signingOut = !user && current.ownerId !== 'demo';
     writeSnapshot(current.ownerId, snapshotFromState(current));
     const saved = readSnapshot(nextOwner);
     setOwnerId(nextOwner);
     if (saved) {
       const { ownerId: _ownerId, clientUpdatedAt, ...data } = saved;
       hydrate(data);
+      // Returning to the signed-out demo must not silently replace the saved
+      // appearance/consent choices with an older demo snapshot.
+      if (signingOut) hydrate({ preferences: current.preferences });
       if (clientUpdatedAt) {
         writeStorage(ownerKey(nextOwner, LOCAL_UPDATED_AT_KEY), clientUpdatedAt);
       } else {
         removeStorage(ownerKey(nextOwner, LOCAL_UPDATED_AT_KEY));
       }
     } else {
-      clearWorkspace();
+      clearWorkspace(signingOut);
       removeStorage(ownerKey(nextOwner, LOCAL_UPDATED_AT_KEY));
     }
   }, [loading, user?.id, hydrate, setOwnerId, clearWorkspace]);

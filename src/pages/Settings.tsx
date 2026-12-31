@@ -11,7 +11,7 @@ import { ProfileSkeleton } from '../components/shared/Feedback';
 import { Download, LogOut } from '../components/shared/Icons';
 import { downloadBlob } from '../services/download';
 import { isAndroidPlatform } from '../services/platform';
-import { clearWidgetSnapshot } from '../services/widgetBridge';
+import { clearDailyQuote, clearWidgetSnapshot } from '../services/widgetBridge';
 import {
   NOTIFICATION_STATUS_EVENT,
   clearReminderNotifications,
@@ -25,6 +25,25 @@ import {
   type NotificationPreferencesInput,
 } from '../utils/preferenceDefaults';
 import type { WidgetSyncPreferences } from '../types';
+
+const PERMISSION_DENIAL_KEY = 'trackly.notification-permission-denied.v1';
+
+function readPermissionDenial(): boolean {
+  try {
+    return localStorage.getItem(PERMISSION_DENIAL_KEY) === 'denied';
+  } catch {
+    return false;
+  }
+}
+
+function savePermissionDenial(denied: boolean) {
+  try {
+    if (denied) localStorage.setItem(PERMISSION_DENIAL_KEY, 'denied');
+    else localStorage.removeItem(PERMISSION_DENIAL_KEY);
+  } catch {
+    // The in-memory state still prevents repeated prompts in this session.
+  }
+}
 
 const reminderLabels: Record<string, string> = {
   classes: 'Classes',
@@ -82,6 +101,7 @@ export function Settings() {
     null,
   );
   const [notificationBusy, setNotificationBusy] = useState(false);
+  const [permissionDenied, setPermissionDenied] = useState(readPermissionDenial);
 
   const showNotice = (value: string, error = false) => {
     setNotice(value);
@@ -104,6 +124,7 @@ export function Settings() {
     setPreferences({
       widgetSync: normalizeWidgetSyncPreferences({ ...preferences.widgetSync, ...patch }),
     });
+    if (patch.dailyQuote === false) void clearDailyQuote().catch(() => undefined);
   };
 
   useEffect(() => {
@@ -112,14 +133,25 @@ export function Settings() {
     const refresh = () => {
       void getNotificationStatus()
         .then((result) => {
-          if (active) setNotificationStatus(result);
+          if (!active || !result) return;
+          setNotificationStatus(result);
+          if (result.granted || result.requiresPermission === false) {
+            setPermissionDenied(false);
+            savePermissionDenial(false);
+          }
         })
         .catch(() => undefined);
     };
     refresh();
     const listener = (event: Event) => {
       const result = (event as CustomEvent<NativeNotificationResult>).detail;
-      if (active && result) setNotificationStatus(result);
+      if (active && result) {
+        setNotificationStatus(result);
+        if (result.granted || result.requiresPermission === false) {
+          setPermissionDenied(false);
+          savePermissionDenial(false);
+        }
+      }
     };
     window.addEventListener(NOTIFICATION_STATUS_EVENT, listener);
     return () => {
@@ -133,14 +165,34 @@ export function Settings() {
     notificationStatus?.reason === 'permission-required';
   const systemNotificationsDisabled = notificationStatus?.notificationsEnabled === false;
 
+  const applyNotificationResult = (result: NativeNotificationResult | null) => {
+    setNotificationStatus(result);
+    const denied = result?.requiresPermission === true;
+    if (denied) {
+      setPermissionDenied(true);
+      savePermissionDenial(true);
+    } else if (result?.granted || result?.requiresPermission === false) {
+      setPermissionDenied(false);
+      savePermissionDenial(false);
+    }
+    return denied;
+  };
+
   const allowNotifications = async () => {
     if (!native || notificationBusy) return;
+    if (permissionDenied) {
+      showNotice(
+        'Android notification permission was denied. Enable notifications for Trackly in Android system settings, then reopen Settings.',
+        true,
+      );
+      return;
+    }
     setNotificationBusy(true);
     showNotice('');
     try {
       const result = await requestNotificationPermission();
-      setNotificationStatus(result);
-      if (result?.requiresPermission) {
+      const denied = applyNotificationResult(result);
+      if (denied) {
         showNotice(
           'Android notification permission required. Reminders are not active until permission is granted.',
           true,
@@ -166,6 +218,13 @@ export function Settings() {
   };
 
   const changeNotifications = async (enabled: boolean) => {
+    if (enabled && permissionDenied) {
+      showNotice(
+        'Android notification permission was denied. Enable it in Android system settings before turning reminders on.',
+        true,
+      );
+      return;
+    }
     if (enabled && (!configured || !user || ownerId !== user.id)) {
       showNotice('Sign in to the current workspace before enabling owner-scoped reminders.', true);
       return;
@@ -177,9 +236,9 @@ export function Settings() {
       const result = enabled
         ? await requestNotificationPermission()
         : await clearReminderNotifications();
-      setNotificationStatus(result);
+      const denied = applyNotificationResult(result);
       if (!enabled) showNotice('Android notifications turned off and alarms cancelled.', false);
-      else if (result?.requiresPermission) {
+      else if (denied) {
         showNotice(
           'Android notification permission required. Reminders are not active until permission is granted.',
           true,
@@ -236,7 +295,9 @@ export function Settings() {
       ? 'Owner-scoped reminders require a signed-in workspace.'
       : !preferences.notifications.enabled
         ? 'Notifications are off.'
-        : permissionRequired
+        : permissionDenied
+          ? 'Permission was denied. Reminders stay off; enable Trackly notifications in Android system settings.'
+          : permissionRequired
           ? 'Android notification permission required. Reminders are not active.'
           : systemNotificationsDisabled
             ? 'Android notifications are disabled in system settings. Reminders are not active.'
@@ -288,33 +349,41 @@ export function Settings() {
           <section className="card settings-section">
             <h2>Home screen widgets</h2>
             <p className="muted">
-              Opt in to share only your tasks, habits, and upcoming events with Android widgets.
-              Google Calendar authorization is separate and remains in Timetable.
+              Opt in to share private tasks, habits, and upcoming events with Android widgets.
+              Daily Quote is public, works without sign-in or notification permission, and has its
+              own category switch. Google Calendar authorization remains separate in Timetable.
             </p>
             <Toggle
               label="Share with Android widgets"
               checked={preferences.widgetSync.enabled}
               onChange={changeWidgetSync}
             />
-            {preferences.widgetSync.enabled && (
-              <div className="reminder-list">
-                <Toggle
-                  label="Tasks"
-                  checked={preferences.widgetSync.tasks}
-                  onChange={(checked) => updateWidgetSync({ tasks: checked })}
-                />
-                <Toggle
-                  label="Habits"
-                  checked={preferences.widgetSync.habits}
-                  onChange={(checked) => updateWidgetSync({ habits: checked })}
-                />
-                <Toggle
-                  label="Calendar"
-                  checked={preferences.widgetSync.calendar}
-                  onChange={(checked) => updateWidgetSync({ calendar: checked })}
-                />
-              </div>
-            )}
+            <div className="reminder-list">
+              <Toggle
+                label="Daily Quote (public)"
+                checked={preferences.widgetSync.dailyQuote}
+                onChange={(checked) => updateWidgetSync({ dailyQuote: checked })}
+              />
+              {preferences.widgetSync.enabled && (
+                <>
+                  <Toggle
+                    label="Tasks"
+                    checked={preferences.widgetSync.tasks}
+                    onChange={(checked) => updateWidgetSync({ tasks: checked })}
+                  />
+                  <Toggle
+                    label="Habits"
+                    checked={preferences.widgetSync.habits}
+                    onChange={(checked) => updateWidgetSync({ habits: checked })}
+                  />
+                  <Toggle
+                    label="Calendar"
+                    checked={preferences.widgetSync.calendar}
+                    onChange={(checked) => updateWidgetSync({ calendar: checked })}
+                  />
+                </>
+              )}
+            </div>
           </section>
 
           <section className="card settings-section">
@@ -351,9 +420,19 @@ export function Settings() {
                   onChange={(checked) => updateNotifications({ categories: { general: checked } })}
                 />
                 <Toggle
-                  label="Task due reminders"
+                  label="Upcoming task reminders"
                   checked={preferences.notifications.taskReminders}
                   onChange={(checked) => updateNotifications({ taskReminders: checked })}
+                />
+                <Toggle
+                  label="Overdue tasks"
+                  checked={preferences.notifications.overdueReminders}
+                  onChange={(checked) => updateNotifications({ overdueReminders: checked })}
+                />
+                <Toggle
+                  label="Important deadlines (high priority)"
+                  checked={preferences.notifications.importantTaskReminders}
+                  onChange={(checked) => updateNotifications({ importantTaskReminders: checked })}
                 />
                 <Toggle
                   label="Habit check-ins"
@@ -469,10 +548,14 @@ export function Settings() {
               <button
                 type="button"
                 className="btn btn-soft"
-                disabled={notificationBusy}
+                disabled={notificationBusy || permissionDenied}
                 onClick={() => void allowNotifications()}
               >
-                {notificationBusy ? 'Checking permission…' : 'Allow Android notifications'}
+                {notificationBusy
+                  ? 'Checking permission…'
+                  : permissionDenied
+                    ? 'Permission denied in Android settings'
+                    : 'Allow Android notifications'}
               </button>
             )}
           </section>

@@ -8,10 +8,11 @@ const providers = [
   ['UpcomingCalendarWidgetProvider', 'widget_upcoming_calendar_info', 'widget_upcoming_calendar'],
   ['HabitProgressWidgetProvider', 'widget_habit_progress_info', 'widget_habit_progress'],
   ['QuickAddTaskWidgetProvider', 'widget_quick_add_task_info', 'widget_quick_add_task'],
+  ['DailyQuoteWidgetProvider', 'widget_daily_quote_info', 'widget_daily_quote'],
 ];
 const manifest = read('android/app/src/main/AndroidManifest.xml');
 
-test('all four native AppWidgetProvider receivers and metadata are registered', () => {
+test('all five native AppWidgetProvider receivers and metadata are registered', () => {
   assert.match(
     read('android/app/src/main/java/app/trackly/android/widgets/BaseWidgetProvider.java'),
     /extends AppWidgetProvider/,

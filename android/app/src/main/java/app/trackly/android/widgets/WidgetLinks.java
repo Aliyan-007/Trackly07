@@ -11,6 +11,10 @@ import java.util.Locale;
 final class WidgetLinks {
     private WidgetLinks() {}
 
+    static Uri quote() {
+        return widgetUri("/app");
+    }
+
     static Uri tasks() {
         return widgetUri("/tasks");
     }

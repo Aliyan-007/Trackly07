@@ -24,12 +24,17 @@ export const defaultWidgetSyncPreferences: WidgetSyncPreferences = {
   tasks: true,
   habits: true,
   calendar: true,
+  // The quote is public and account-independent, but its updates still follow
+  // the explicit Home Screen Widgets consent switch.
+  dailyQuote: true,
 };
 
 export const defaultNotificationPreferences: NotificationPreferences = {
   enabled: false,
   categories: { tasks: true, habits: true, calendar: true, general: true },
   taskReminders: true,
+  overdueReminders: true,
+  importantTaskReminders: true,
   habitReminders: true,
   calendarReminders: true,
   reminderTime: '09:00',
@@ -75,6 +80,7 @@ export function normalizeWidgetSyncPreferences(
     tasks: booleanValue(value?.tasks, defaultWidgetSyncPreferences.tasks),
     habits: booleanValue(value?.habits, defaultWidgetSyncPreferences.habits),
     calendar: booleanValue(value?.calendar, defaultWidgetSyncPreferences.calendar),
+    dailyQuote: booleanValue(value?.dailyQuote, defaultWidgetSyncPreferences.dailyQuote),
   };
 }
 
@@ -95,6 +101,14 @@ export function normalizeNotificationPreferences(
       general: booleanValue(categories?.general, defaultNotificationPreferences.categories.general),
     },
     taskReminders: booleanValue(value?.taskReminders, defaultNotificationPreferences.taskReminders),
+    overdueReminders: booleanValue(
+      value?.overdueReminders,
+      defaultNotificationPreferences.overdueReminders,
+    ),
+    importantTaskReminders: booleanValue(
+      value?.importantTaskReminders,
+      defaultNotificationPreferences.importantTaskReminders,
+    ),
     habitReminders: booleanValue(
       value?.habitReminders,
       defaultNotificationPreferences.habitReminders,

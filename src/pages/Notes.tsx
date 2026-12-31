@@ -138,6 +138,7 @@ export function Notes() {
               title="A blank page is a good place to begin."
               description="Capture a thought, a lecture, or a next step. Your notes stay in this workspace."
               action="Create your first note"
+              actionClassName="btn-add"
               onAction={add}
             />
           )}

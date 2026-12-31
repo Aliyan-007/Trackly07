@@ -789,7 +789,7 @@ export function Timetable() {
                 {googleError}
               </p>
             )}
-            <button className="btn btn-primary" type="submit" disabled={googleSaving}>
+            <button className="btn btn-primary btn-add" type="submit" disabled={googleSaving}>
               {googleSaving
                 ? 'Saving…'
                 : googleDestination === 'google' && googleStatus.connected

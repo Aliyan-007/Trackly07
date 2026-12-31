@@ -179,7 +179,7 @@ type State = {
   journalEntries: JournalEntry[];
   preferences: Preferences;
   setOwnerId: (ownerId: string) => void;
-  clearWorkspace: () => void;
+  clearWorkspace: (preservePreferences?: boolean) => void;
   setNotes: (notes: Note[]) => void;
   setJournalEntries: (entries: JournalEntry[]) => void;
   addTask: (t: Omit<Task, 'id' | 'createdAt'>) => void;
@@ -211,15 +211,24 @@ export const useTracklyStore = create<State>()(
       journalEntries: legacyJournalEntries,
       preferences: defaultPreferences,
       setOwnerId: (ownerId) => set({ ownerId }),
-      clearWorkspace: () =>
-        set({
+      clearWorkspace: (preservePreferences = false) =>
+        set((state) => ({
           tasks: [],
           habits: [],
           schedule: [],
           notes: [],
           journalEntries: [],
-          preferences: defaultPreferences,
-        }),
+          // Logout is not a theme/preference reset. A new account receives safe
+          // consent defaults, while the user's selected appearance survives.
+          preferences: preservePreferences
+            ? state.preferences
+            : {
+                ...defaultPreferences,
+                theme: state.preferences.theme,
+                widgetSync: { ...defaultWidgetSyncPreferences, enabled: false },
+                notifications: { ...defaultNotificationPreferences, enabled: false },
+              },
+        })),
       setNotes: (notes) => set({ notes }),
       setJournalEntries: (journalEntries) => set({ journalEntries }),
       addTask: (t) =>

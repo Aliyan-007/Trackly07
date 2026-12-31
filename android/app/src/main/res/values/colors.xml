@@ -20,4 +20,5 @@
     <color name="widget_midnight_muted">#B1B1B1</color>
     <color name="widget_midnight_border">#292929</color>
     <color name="widget_accent">#FF5A1F</color>
+    <color name="widget_on_accent">#171717</color>
 </resources>

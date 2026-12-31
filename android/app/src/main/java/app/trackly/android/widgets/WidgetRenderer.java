@@ -71,6 +71,7 @@ final class WidgetRenderer {
                 WidgetKind.UPCOMING_CALENDAR);
         update(context, manager, ids(context, HabitProgressWidgetProvider.class), WidgetKind.HABIT_PROGRESS);
         update(context, manager, ids(context, QuickAddTaskWidgetProvider.class), WidgetKind.QUICK_ADD_TASK);
+        update(context, manager, ids(context, DailyQuoteWidgetProvider.class), WidgetKind.DAILY_QUOTE);
     }
 
     static void update(
@@ -78,6 +79,16 @@ final class WidgetRenderer {
         if (appWidgetIds == null) return;
         JSONObject snapshot = WidgetCache.read(context);
         if (snapshot == null) snapshot = emptySnapshot();
+        if (kind == WidgetKind.DAILY_QUOTE) {
+            JSONObject quote = QuoteCache.read(context);
+            WidgetTheme quoteTheme = WidgetTheme.from(quote != null ? quote : snapshot);
+            for (int appWidgetId : appWidgetIds) {
+                RemoteViews views = new RemoteViews(context.getPackageName(), layout(kind));
+                bindQuote(context, views, quote, quoteTheme, appWidgetId);
+                manager.updateAppWidget(appWidgetId, views);
+            }
+            return;
+        }
         WidgetTheme theme = WidgetTheme.from(snapshot);
         for (int appWidgetId : appWidgetIds) {
             RemoteViews views = new RemoteViews(context.getPackageName(), layout(kind));
@@ -98,6 +109,8 @@ final class WidgetRenderer {
                 return R.layout.widget_habit_progress;
             case QUICK_ADD_TASK:
                 return R.layout.widget_quick_add_task;
+            case DAILY_QUOTE:
+                return R.layout.widget_daily_quote;
             case TODAY_TASKS:
             default:
                 return R.layout.widget_today_tasks;
@@ -163,6 +176,68 @@ final class WidgetRenderer {
                 bindQuickAdd(context, views, snapshot, theme, authenticated, appWidgetId);
                 break;
         }
+    }
+
+    private static void bindQuote(
+            Context context,
+            RemoteViews views,
+            JSONObject quote,
+            WidgetTheme theme,
+            int appWidgetId) {
+        boolean enabled = quote != null && quote.optBoolean("enabled", false);
+        boolean stale = !enabled
+                || quote.optBoolean("stale", false)
+                || !WidgetProjection.today().equals(quote.optString("date", ""));
+        views.setInt(R.id.widget_root, "setBackgroundResource", theme.backgroundResource);
+        text(views, R.id.widget_title, "Daily Quote", theme.ink);
+        text(views, R.id.widget_subtitle, "A little perspective", theme.muted);
+        text(
+                views,
+                R.id.widget_status,
+                enabled
+                        ? stale ? "Offline · saved quote" : "Daily quote · up to date"
+                        : "Daily Quote is off",
+                stale || !enabled ? theme.accent : theme.muted);
+        text(views, R.id.widget_open, "Open Trackly", theme.ink);
+        click(
+                views,
+                R.id.widget_open,
+                WidgetLinks.activity(
+                        context,
+                        WidgetLinks.quote(),
+                        WidgetLinks.requestCode("quote-open", appWidgetId, 80)));
+        views.setViewVisibility(R.id.widget_refresh, enabled ? View.VISIBLE : View.GONE);
+        views.setViewVisibility(R.id.widget_quote_text, enabled ? View.VISIBLE : View.GONE);
+        views.setViewVisibility(R.id.widget_quote_author, enabled ? View.VISIBLE : View.GONE);
+        if (!enabled) {
+            text(
+                    views,
+                    R.id.widget_empty,
+                    "Enable Daily Quote in Trackly Settings.\nNo sign-in or notification permission is needed.",
+                    theme.muted);
+            views.setViewVisibility(R.id.widget_empty, View.VISIBLE);
+            return;
+        }
+        text(views, R.id.widget_quote_text, quote.optString("text", ""), theme.ink);
+        text(views, R.id.widget_quote_author, "— " + quote.optString("author", ""), theme.muted);
+        text(
+                views,
+                R.id.widget_empty,
+                stale ? "Saved quote · refresh when you open Trackly" : "",
+                theme.muted);
+        views.setViewVisibility(R.id.widget_empty, stale ? View.VISIBLE : View.GONE);
+        text(views, R.id.widget_refresh, "Refresh quote", theme.onAccent);
+        views.setContentDescription(R.id.widget_refresh, "Refresh today’s Daily Quote");
+        click(
+                views,
+                R.id.widget_refresh,
+                WidgetLinks.broadcast(
+                        context,
+                        DailyQuoteWidgetProvider.class,
+                        DailyQuoteScheduler.ACTION_REFRESH,
+                        "refresh",
+                        appWidgetId,
+                        81));
     }
 
     private static void bindTasks(

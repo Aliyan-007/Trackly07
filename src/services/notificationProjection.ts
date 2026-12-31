@@ -24,6 +24,8 @@ export type ReminderInput = {
   absolute?: boolean;
   startAt?: number;
   leadMinutes?: number;
+  /** Overdue items are delivered once at the next safe opportunity. */
+  overdue?: boolean;
 };
 
 export type ReminderPayload = {
@@ -116,16 +118,19 @@ function reminderId(kind: string, id: string, date: string, time: string): strin
 }
 
 function baseReminder(
-  input: Omit<ReminderInput, 'category' | 'route' | 'leadMinutes'> & { leadMinutes?: number },
+  input: Omit<ReminderInput, 'category' | 'route' | 'leadMinutes'> & {
+    category?: 'tasks' | 'habits' | 'calendar' | 'general';
+    leadMinutes?: number;
+  },
 ): ReminderInput {
   const category =
-    input.source === 'task'
-      ? 'tasks'
-      : input.source === 'habit'
-        ? 'habits'
-        : input.source === 'calendar'
-          ? 'calendar'
-          : 'general';
+    input.source === 'summary'
+      ? (input.category ?? 'general')
+      : input.source === 'task'
+        ? 'tasks'
+        : input.source === 'habit'
+          ? 'habits'
+          : 'calendar';
   return {
     ...input,
     category,
@@ -146,33 +151,61 @@ function taskReminders(
   preferences: NotificationPreferences,
   now: Date,
 ): ReminderInput[] {
-  if (!preferences.enabled || !preferences.categories.tasks || !preferences.taskReminders)
-    return [];
+  if (!preferences.enabled || !preferences.categories.tasks) return [];
   const today = localDate(now);
-  return tasks
+  const result: ReminderInput[] = [];
+  const candidates = tasks
     .filter(
       (task) =>
         task &&
         task.status !== 'done' &&
         !task.archived &&
         validDate(task.due) &&
-        task.due >= today &&
         cleanId(task.id),
     )
-    .slice(0, 30)
-    .map((task) => {
-      const lead = safeLead(preferences.taskLeadMinutes, 60);
-      return baseReminder({
-        id: reminderId('task', cleanId(task.id), task.due, '09:00'),
-        title: cleanText(task.title, 'Task reminder'),
+    .sort((a, b) => a.due.localeCompare(b.due) || a.title.localeCompare(b.title));
+
+  for (const task of candidates) {
+    const id = cleanId(task.id);
+    if (task.due < today) {
+      // Overdue has its own independent switch and is delivered once at the
+      // next safe opportunity, even when the original due time has passed.
+      if (!preferences.overdueReminders) continue;
+      result.push(
+        baseReminder({
+          id: reminderId('overdue', id, today, preferences.reminderTime),
+          title: `Overdue: ${cleanText(task.title, 'Task reminder')}`,
+          subject: cleanText(task.subject),
+          due: today,
+          startTime: preferences.reminderTime,
+          status: task.status,
+          source: 'task',
+          leadMinutes: 0,
+          overdue: true,
+        }),
+      );
+      continue;
+    }
+
+    const important = task.priority === 'high' && preferences.importantTaskReminders;
+    if (!important && !preferences.taskReminders) continue;
+    const lead = safeLead(preferences.taskLeadMinutes, 60);
+    result.push(
+      baseReminder({
+        id: reminderId(important ? 'important' : 'task', id, task.due, '09:00'),
+        title: important
+          ? `Important deadline: ${cleanText(task.title, 'Task reminder')}`
+          : cleanText(task.title, 'Task reminder'),
         subject: cleanText(task.subject),
         due: task.due,
         startTime: '09:00',
         status: task.status,
         source: 'task',
         leadMinutes: lead,
-      });
-    });
+      }),
+    );
+  }
+  return result.slice(0, 45);
 }
 
 function habitReminders(
@@ -341,7 +374,11 @@ function summaries(
   const result: ReminderInput[] = [];
   const pendingTasks = tasks.filter(
     (task) =>
-      task && task.status !== 'done' && !task.archived && validDate(task.due) && task.due === today,
+      task &&
+      task.status !== 'done' &&
+      !task.archived &&
+      validDate(task.due) &&
+      task.due <= today,
   );
   const incompleteHabits = habits.filter(
     (habit) =>
@@ -363,6 +400,7 @@ function summaries(
         due: today,
         startTime: preferences.reminderTime,
         source: 'summary',
+        category,
         repeat: true,
       }),
     );
@@ -372,7 +410,9 @@ function summaries(
       preferences.dailyTaskSummary,
       'tasks',
       'tasks',
-      `${pendingTasks.length} task${pendingTasks.length === 1 ? '' : 's'} due today`,
+      pendingTasks.some((task) => task.due < today)
+        ? `${pendingTasks.length} task${pendingTasks.length === 1 ? '' : 's'} need attention`
+        : `${pendingTasks.length} task${pendingTasks.length === 1 ? '' : 's'} due today`,
     );
   }
   if (incompleteHabits.length) {

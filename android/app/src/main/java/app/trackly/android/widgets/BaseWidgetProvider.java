@@ -6,7 +6,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
 
-/** Shared lifecycle for the four providers; each kind still has its own receiver. */
+/** Shared lifecycle for the five providers; each kind still has its own receiver. */
 public abstract class BaseWidgetProvider extends AppWidgetProvider {
     protected abstract WidgetKind getKind();
 

@@ -5,18 +5,23 @@ import { useTracklyStore } from '../../stores/useTracklyStore';
 import { isAndroidPlatform } from '../../services/platform';
 import {
   GOOGLE_CALENDAR_CALLBACK_EVENT,
+  GOOGLE_CALENDAR_CONNECTION_EVENT,
   getGoogleCalendarStatus,
   googleCalendarErrorMessage,
   listGoogleCalendarEvents,
   type GoogleCalendarEvent,
+  type GoogleCalendarConnection,
 } from '../../services/googleCalendar';
 import {
   addWidgetWorkspaceListener,
   clearWidgetSnapshot,
+  publishDailyQuote,
   publishWidgetSnapshot,
 } from '../../services/widgetBridge';
-import { addDays } from '../../utils/date';
+import { addDays, localDate } from '../../utils/date';
 import { buildWidgetSnapshot, type WidgetCalendarState } from '../../utils/widgetProjection';
+import { buildDailyQuoteSnapshot } from '../../utils/dailyQuoteProjection';
+import { quoteIndexForDate, quoteOfTheDay } from '../../utils/quotes';
 
 const disconnectedCalendar: WidgetCalendarState = {
   configured: false,
@@ -40,7 +45,49 @@ export function WidgetSync() {
   const [calendar, setCalendar] = useState<WidgetCalendarState>(disconnectedCalendar);
   const [calendarLoading, setCalendarLoading] = useState(false);
   const [calendarRevision, setCalendarRevision] = useState(0);
+  const [quoteDate, setQuoteDate] = useState(() => localDate());
   const previousAuthOwner = useRef<string | null>(ownerId);
+
+  // The quote is public and account-independent. A local midnight timer keeps
+  // an open app current; Android's inexact alarm handles closed-app refreshes.
+  useEffect(() => {
+    if (!native) return;
+    const now = new Date();
+    const nextMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+    const timer = window.setTimeout(
+      () => setQuoteDate(localDate()),
+      Math.max(1_000, nextMidnight.getTime() - now.getTime() + 1_000),
+    );
+    return () => window.clearTimeout(timer);
+  }, [native, quoteDate]);
+
+  useEffect(() => {
+    if (!native) return;
+    const snapshot = buildDailyQuoteSnapshot({
+      quote: quoteOfTheDay(),
+      index: quoteIndexForDate(),
+      enabled: widgetSync.dailyQuote,
+      theme,
+      stale: !online,
+    });
+    let active = true;
+    const timer = window.setTimeout(() => {
+      if (active) void publishDailyQuote(snapshot).catch(() => undefined);
+    }, 0);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [
+    native,
+    widgetSync.dailyQuote,
+    widgetSync.enabled,
+    theme,
+    online,
+    ownerId,
+    user?.id,
+    quoteDate,
+  ]);
 
   // Keep a same-owner offline cache, but wipe it on logout or any identity
   // change—even when the stored owner changed while auth was restoring.
@@ -215,13 +262,23 @@ export function WidgetSync() {
   useEffect(() => {
     if (!native) return;
     const refresh = () => setCalendarRevision((value) => value + 1);
+    const connectionChanged = (event: Event) => {
+      const detail = (event as CustomEvent<GoogleCalendarConnection>).detail;
+      if (detail && !detail.connected) {
+        setCalendarEvents([]);
+        setCalendar(disconnectedCalendar);
+      }
+      refresh();
+    };
     window.addEventListener('trackly:resume', refresh);
     window.addEventListener('online', refresh);
     window.addEventListener(GOOGLE_CALENDAR_CALLBACK_EVENT, refresh);
+    window.addEventListener(GOOGLE_CALENDAR_CONNECTION_EVENT, connectionChanged);
     return () => {
       window.removeEventListener('trackly:resume', refresh);
       window.removeEventListener('online', refresh);
       window.removeEventListener(GOOGLE_CALENDAR_CALLBACK_EVENT, refresh);
+      window.removeEventListener(GOOGLE_CALENDAR_CONNECTION_EVENT, connectionChanged);
     };
   }, [native]);
 

@@ -5,9 +5,11 @@ import { useTracklyStore } from '../../stores/useTracklyStore';
 import { isAndroidPlatform } from '../../services/platform';
 import {
   GOOGLE_CALENDAR_CALLBACK_EVENT,
+  GOOGLE_CALENDAR_CONNECTION_EVENT,
   getGoogleCalendarStatus,
   listGoogleCalendarEvents,
   type GoogleCalendarEvent,
+  type GoogleCalendarConnection,
 } from '../../services/googleCalendar';
 import {
   NOTIFICATION_STATUS_EVENT,
@@ -110,13 +112,20 @@ export function NotificationSync() {
         .then(announce)
         .catch(() => undefined);
     };
+    const connectionChanged = (event: Event) => {
+      const detail = (event as CustomEvent<GoogleCalendarConnection>).detail;
+      if (detail && !detail.connected) setCalendarEvents([]);
+      refresh();
+    };
     window.addEventListener('trackly:resume', refresh);
     window.addEventListener('online', refresh);
     window.addEventListener(GOOGLE_CALENDAR_CALLBACK_EVENT, refresh);
+    window.addEventListener(GOOGLE_CALENDAR_CONNECTION_EVENT, connectionChanged);
     return () => {
       window.removeEventListener('trackly:resume', refresh);
       window.removeEventListener('online', refresh);
       window.removeEventListener(GOOGLE_CALENDAR_CALLBACK_EVENT, refresh);
+      window.removeEventListener(GOOGLE_CALENDAR_CONNECTION_EVENT, connectionChanged);
     };
   }, [native]);
 

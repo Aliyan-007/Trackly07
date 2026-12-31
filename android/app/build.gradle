@@ -23,6 +23,12 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    sourceSets {
+        main {
+            // One canonical quote collection is shared with src/utils/quotes.ts.
+            assets.srcDir '../../shared'
+        }
+    }
     signingConfigs {
         release {
             if (keystorePropertiesFile.exists()) {

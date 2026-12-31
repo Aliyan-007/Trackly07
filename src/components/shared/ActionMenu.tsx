@@ -85,7 +85,7 @@ export function ActionMenu({
       <button
         ref={triggerRef}
         type="button"
-        className="btn btn-primary action-menu-trigger"
+        className="btn btn-primary btn-add action-menu-trigger"
         aria-label={label}
         title={label}
         aria-haspopup="menu"

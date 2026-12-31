@@ -48,10 +48,13 @@ export interface JournalEntry {
   date: string;
 }
 export type WidgetSyncPreferences = {
+  /** Master consent for private workspace data in native widgets. */
   enabled: boolean;
   tasks: boolean;
   habits: boolean;
   calendar: boolean;
+  /** Public quote content is independent of sign-in and notification permission. */
+  dailyQuote: boolean;
 };
 
 export type NotificationCategory = 'tasks' | 'habits' | 'calendar' | 'general';
@@ -60,6 +63,8 @@ export type NotificationPreferences = {
   enabled: boolean;
   categories: Record<NotificationCategory, boolean>;
   taskReminders: boolean;
+  overdueReminders: boolean;
+  importantTaskReminders: boolean;
   habitReminders: boolean;
   calendarReminders: boolean;
   reminderTime: string;

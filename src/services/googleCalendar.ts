@@ -4,6 +4,7 @@ import { canOpenNativeOAuth, getNetlifyFunctionUrl, isNativePlatform } from './p
 import { readGoogleCalendarWebCallback } from '../utils/googleCalendarCallback';
 
 export const GOOGLE_CALENDAR_CALLBACK_EVENT = 'trackly:google-calendar-callback';
+export const GOOGLE_CALENDAR_CONNECTION_EVENT = 'trackly:google-calendar-connection';
 export const GOOGLE_CALENDAR_CALLBACK_STORAGE_KEY = 'trackly.google-calendar-callback.v1';
 const GOOGLE_CALENDAR_EVENTS_SCOPE = 'https://www.googleapis.com/auth/calendar.events';
 
@@ -32,6 +33,42 @@ export type GoogleCalendarStatus = {
 };
 
 export type GoogleCalendarCallbackStatus = 'connected' | 'cancelled' | 'error';
+
+export type GoogleCalendarConnection = {
+  connected: boolean;
+  reason?: 'disconnected' | 'revoked' | 'expired';
+};
+
+/** Only a boolean/reason crosses to widgets and notifications—never tokens. */
+let lastConnectionAnnouncement = '';
+
+export function announceGoogleCalendarConnection(
+  connected: boolean,
+  reason?: GoogleCalendarConnection['reason'],
+  force = false,
+): void {
+  if (typeof window === 'undefined') return;
+  const key = `${connected ? 'connected' : 'disconnected'}:${reason || ''}`;
+  // A failed list/request can otherwise retrigger the same refresh forever.
+  if (!force && lastConnectionAnnouncement === key) return;
+  lastConnectionAnnouncement = key;
+  const detail: GoogleCalendarConnection = { connected, ...(reason ? { reason } : {}) };
+  window.dispatchEvent(
+    new CustomEvent<GoogleCalendarConnection>(GOOGLE_CALENDAR_CONNECTION_EVENT, { detail }),
+  );
+}
+
+function isAuthorizationFailure(cause: unknown): boolean {
+  const message = errorMessage(cause).toLowerCase();
+  return (
+    message.includes('reauth') ||
+    message.includes('reconnect') ||
+    message.includes('expired') ||
+    message.includes('invalid token') ||
+    message.includes('sign in again') ||
+    message.includes('revoked')
+  );
+}
 
 export type GoogleCalendarCreateInput = {
   title: string;
@@ -94,34 +131,50 @@ async function calendarRequest<T>(body: Record<string, unknown>): Promise<T> {
 }
 
 export async function getGoogleCalendarStatus(): Promise<GoogleCalendarStatus> {
-  return calendarRequest<GoogleCalendarStatus>({ action: 'status' });
+  const status = await calendarRequest<GoogleCalendarStatus>({ action: 'status' });
+  announceGoogleCalendarConnection(
+    status.connected === true,
+    status.connected === true ? undefined : 'disconnected',
+  );
+  return status;
 }
 
 export async function listGoogleCalendarEvents(
   timeMin: string,
   timeMax: string,
 ): Promise<GoogleCalendarEvent[]> {
-  const result = await calendarRequest<{ events: GoogleCalendarEvent[] }>({
-    action: 'list',
-    timeMin,
-    timeMax,
-  });
-  return Array.isArray(result.events) ? result.events : [];
+  try {
+    const result = await calendarRequest<{ events: GoogleCalendarEvent[] }>({
+      action: 'list',
+      timeMin,
+      timeMax,
+    });
+    return Array.isArray(result.events) ? result.events : [];
+  } catch (cause) {
+    if (isAuthorizationFailure(cause)) announceGoogleCalendarConnection(false, 'revoked');
+    throw cause;
+  }
 }
 
 export async function createGoogleCalendarEvent(
   input: GoogleCalendarCreateInput,
 ): Promise<GoogleCalendarEvent> {
-  const result = await calendarRequest<{ event: GoogleCalendarEvent }>({
-    action: 'create',
-    event: input,
-  });
-  if (!result.event) throw new Error('Google Calendar did not return the created event.');
-  return result.event;
+  try {
+    const result = await calendarRequest<{ event: GoogleCalendarEvent }>({
+      action: 'create',
+      event: input,
+    });
+    if (!result.event) throw new Error('Google Calendar did not return the created event.');
+    return result.event;
+  } catch (cause) {
+    if (isAuthorizationFailure(cause)) announceGoogleCalendarConnection(false, 'expired');
+    throw cause;
+  }
 }
 
 export async function disconnectGoogleCalendar(): Promise<void> {
   await calendarRequest({ action: 'disconnect' });
+  announceGoogleCalendarConnection(false, 'disconnected', true);
 }
 
 function validateAuthorizationUrl(value: unknown): string {

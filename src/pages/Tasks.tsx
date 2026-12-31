@@ -135,6 +135,7 @@ export function Tasks() {
                 : 'Add the next thing that matters and Trackly will keep it in one place.'
             }
             action={tasks.length ? 'Clear filters' : 'Add your first task'}
+            actionClassName={tasks.length ? '' : 'btn-add'}
             onAction={() => {
               if (tasks.length) {
                 setQuery('');

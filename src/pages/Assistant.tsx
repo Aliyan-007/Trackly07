@@ -282,7 +282,7 @@ export function Assistant() {
                 >
                   Close
                 </button>
-                <button type="button" className="btn btn-primary" onClick={newChat}>
+                <button type="button" className="btn btn-primary btn-add" onClick={newChat}>
                   <Plus size={16} /> New Chat
                 </button>
               </div>
@@ -380,7 +380,7 @@ export function Assistant() {
                   <MessageSquare size={24} aria-hidden="true" />
                   <h2 className="serif">A fresh page for your ideas.</h2>
                   <p className="muted">Start a new chat to ask for a plan or a little clarity.</p>
-                  <button type="button" className="btn btn-primary" onClick={newChat}>
+                  <button type="button" className="btn btn-primary btn-add" onClick={newChat}>
                     <Plus size={16} /> New Chat
                   </button>
                 </div>

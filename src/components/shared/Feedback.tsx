@@ -84,18 +84,24 @@ export function EmptyState({
   description,
   action,
   onAction,
+  actionClassName = '',
 }: {
   title: string;
   description: string;
   action?: string;
   onAction?: () => void;
+  actionClassName?: string;
 }) {
   return (
     <div className="empty-state" role="status">
       <h2 className="serif">{title}</h2>
       <p>{description}</p>
       {action && onAction && (
-        <button type="button" className="btn btn-primary" onClick={onAction}>
+        <button
+          type="button"
+          className={`btn btn-primary${actionClassName ? ` ${actionClassName}` : ''}`}
+          onClick={onAction}
+        >
           {action}
         </button>
       )}

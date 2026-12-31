@@ -3,6 +3,7 @@ import { getAccessToken } from './authToken';
 import { getPublicConfig } from './publicConfig';
 import { isAndroidPlatform } from './platform';
 import type { WidgetSnapshot } from '../utils/widgetProjection';
+import type { DailyQuoteSnapshot } from '../utils/dailyQuoteProjection';
 
 export type WidgetWorkspaceChanged = { ownerId: string };
 
@@ -15,7 +16,9 @@ type NativeWidgets = {
     anonKey: string;
     stale: boolean;
   }) => Promise<void>;
+  publishQuote: (options: { snapshot: string }) => Promise<void>;
   clear: () => Promise<void>;
+  clearQuote: () => Promise<void>;
   refresh: () => Promise<void>;
   addListener: (
     eventName: 'workspaceChanged',
@@ -58,8 +61,26 @@ export async function publishWidgetSnapshot(snapshot: WidgetSnapshot): Promise<v
   });
 }
 
+/** Publish only public quote fields; no owner, token, or workspace data crosses. */
+export async function publishDailyQuote(snapshot: DailyQuoteSnapshot): Promise<void> {
+  const native = await nativeWidgets();
+  if (!native) return;
+  if (!snapshot.enabled) {
+    await native.clearQuote();
+    return;
+  }
+  await native.publishQuote({ snapshot: JSON.stringify(snapshot) });
+}
+
+export async function clearDailyQuote(): Promise<void> {
+  const native = await nativeWidgets();
+  if (native) await native.clearQuote();
+}
+
 export async function clearWidgetSnapshot(): Promise<void> {
   const native = await nativeWidgets();
+  // Clear only owner-scoped workspace data. The separate public quote category
+  // is cleared by clearDailyQuote when its own consent is disabled.
   if (native) await native.clear();
 }
 

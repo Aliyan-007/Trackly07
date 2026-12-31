@@ -205,6 +205,7 @@ export function Journal() {
                 title="Make room for your own voice."
                 description="Your journal is private, personal, and shaped by this theme."
                 action="Write today"
+                actionClassName="btn-add"
                 onAction={add}
               />
             )}

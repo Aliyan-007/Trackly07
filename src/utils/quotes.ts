@@ -1,18 +1,30 @@
-const quotes = [
-  ['The secret of getting ahead is getting started.', 'Mark Twain'],
-  ['Success is the sum of small efforts, repeated day in and day out.', 'Robert Collier'],
-  ['It always seems impossible until it’s done.', 'Nelson Mandela'],
-  ['You do not have to be great to start, but you have to start to be great.', 'Zig Ziglar'],
-  ['The future depends on what you do today.', 'Mahatma Gandhi'],
-  ['Well begun is half done.', 'Aristotle'],
-  ['Action is the foundational key to all success.', 'Pablo Picasso'],
-  ['The journey of a thousand miles begins with one step.', 'Lao Tzu'],
-  ['Great things are done by a series of small things brought together.', 'Vincent van Gogh'],
-  ['Believe you can and you’re halfway there.', 'Theodore Roosevelt'],
-] as const;
-export const quoteOfTheDay = () => {
-  const d = new Date();
-  const start = new Date(d.getFullYear(), 0, 0);
-  const day = Math.floor((d.getTime() - start.getTime()) / 86400000);
-  return quotes[day % quotes.length];
+import quoteData from '../../shared/quotes.json' with { type: 'json' };
+
+export type Quote = readonly [text: string, author: string];
+
+/** The canonical collection shared by the web app and Android offline fallback. */
+export const quotes: readonly Quote[] = quoteData.quotes.map((quote) => [
+  quote.text,
+  quote.author,
+]);
+
+const localDayNumber = (date: Date): number => {
+  const start = new Date(date.getFullYear(), 0, 0);
+  const current = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  // Use calendar days rather than milliseconds so daylight-saving transitions
+  // cannot skip or repeat a quote at midnight.
+  return Math.round((current.getTime() - start.getTime()) / 86_400_000);
 };
+
+export function quoteIndexForDate(date: Date = new Date()): number {
+  if (Number.isNaN(date.getTime())) return 0;
+  const day = localDayNumber(date);
+  return ((day % quotes.length) + quotes.length) % quotes.length;
+}
+
+export function quoteForDate(date: Date = new Date()): Quote {
+  return quotes[quoteIndexForDate(date)];
+}
+
+/** Keep the existing Dashboard/Habits API while allowing deterministic tests. */
+export const quoteOfTheDay = (date: Date = new Date()): Quote => quoteForDate(date);
