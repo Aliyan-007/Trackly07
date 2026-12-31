@@ -1,0 +1,45 @@
+name: Trackly expanded UI screenshots
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out current branch
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install locked web dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Install pinned screenshot browser
+        run: |
+          npm install --no-save --package-lock=false playwright@1.51.1
+          npx playwright install --with-deps chromium
+
+      - name: Capture rendered web views
+        env:
+          TRACKLY_ORIGIN: http://127.0.0.1:4173
+        run: |
+          npm run dev -- --host 127.0.0.1 --port 4173 --strictPort > /tmp/trackly-ui-vite.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          node tests/capture-expanded-ui.mjs
+
+      - name: Upload rendered screenshots
+        uses: actions/upload-artifact@v7
+        with:
+          name: trackly-expanded-ui-screenshots
+          path: .browser-artifacts/expanded-request/
+          if-no-files-found: error
+          retention-days: 7
