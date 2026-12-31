@@ -63,7 +63,7 @@ final class WidgetProjection {
         if (input == null) return out;
         for (int index = 0; index < input.length() && out.length() < MAX_ITEMS; index++) {
             JSONObject item = input.optJSONObject(index);
-            if (item == null) continue;
+            if (item == null || item.optBoolean("archived", false)) continue;
             String id = id(item.optString("id", ""));
             String due = item.optString("due", "");
             if (id.length() == 0 || !validDate(due)) continue;
@@ -174,7 +174,7 @@ final class WidgetProjection {
         boolean connected = input != null && input.optBoolean("connected", false);
         out.put("configured", input != null && input.optBoolean("configured", false));
         out.put("connected", connected);
-        out.put("authorizationExpired", connected && input.optBoolean("authorizationExpired", false));
+        out.put("authorizationExpired", input != null && input.optBoolean("authorizationExpired", false));
         out.put("unavailable", input != null && input.optBoolean("unavailable", false));
         return out;
     }

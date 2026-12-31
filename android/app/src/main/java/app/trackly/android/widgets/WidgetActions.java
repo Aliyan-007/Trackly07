@@ -86,7 +86,7 @@ final class WidgetActions {
         fallback.setClass(context, MainActivity.class);
         fallback.setPackage(context.getPackageName());
         fallback.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-        context.startActivity(fallback);
+        new Handler(Looper.getMainLooper()).post(() -> context.startActivity(fallback));
     }
 
     private static void showMessage(Context context, String message) {

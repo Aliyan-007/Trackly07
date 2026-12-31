@@ -114,9 +114,13 @@ final class WidgetRepository {
             throw new RepositoryException("Session changed", true);
         }
         JSONObject row = new JSONObject();
+        String updatedAt = WidgetProjection.nowIso();
+        // Match CloudSync's last-write-wins metadata so its hydration guard
+        // accepts this native change instead of restoring an older device copy.
+        payload.put("clientUpdatedAt", updatedAt);
         row.put("user_id", session.ownerId);
         row.put("payload", payload);
-        row.put("updated_at", WidgetProjection.nowIso());
+        row.put("updated_at", updatedAt);
         request(
                 session,
                 "POST",
