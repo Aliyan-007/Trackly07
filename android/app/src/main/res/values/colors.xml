@@ -8,4 +8,16 @@
     <color name="trackly_surface">#FFFFFF</color>
     <color name="trackly_ink">#181817</color>
     <color name="trackly_accent">#FF5A1F</color>
+    <!-- Native copies of the Pearl and Midnight tokens in src/styles/tokens.css. -->
+    <color name="widget_pearl_bg">#FBFBFA</color>
+    <color name="widget_pearl_surface">#FFFFFF</color>
+    <color name="widget_pearl_ink">#181817</color>
+    <color name="widget_pearl_muted">#6C6B65</color>
+    <color name="widget_pearl_border">#E7E6E1</color>
+    <color name="widget_midnight_bg">#090909</color>
+    <color name="widget_midnight_surface">#111111</color>
+    <color name="widget_midnight_ink">#FFFFFF</color>
+    <color name="widget_midnight_muted">#B1B1B1</color>
+    <color name="widget_midnight_border">#292929</color>
+    <color name="widget_accent">#FF5A1F</color>
 </resources>

@@ -19,6 +19,7 @@ import { AISchedule } from '../components/timetable/AISchedule';
 import type { ScheduleItem } from '../types';
 import { addDays, getEventDate, localDate, sameEvent, weekStart } from '../utils/date';
 import { useMediaQuery } from '../hooks/useMediaQuery';
+import { useLocation, useSearch } from 'wouter';
 import { COMPACT_CALENDAR_MAX_WIDTH } from '../utils/responsive';
 import { paletteAlpha, paletteColor } from '../utils/palette';
 import {
@@ -66,6 +67,9 @@ export function Timetable() {
   const { schedule, tasks, preferences, addSchedule, updateSchedule, deleteSchedule } =
     useTracklyStore();
   const { status: cloudStatus } = useCloudSync();
+  const [, navigate] = useLocation();
+  const search = useSearch();
+  const handledWidgetSearch = useRef('');
 
   const [view, setView] = useState<View>('week');
   const compact = useMediaQuery(`(max-width: ${COMPACT_CALENDAR_MAX_WIDTH}px)`);
@@ -86,6 +90,33 @@ export function Timetable() {
   const [googleRefreshKey, setGoogleRefreshKey] = useState(0);
   const [googleDestination, setGoogleDestination] = useState<'local' | 'google'>('local');
   const [confirmGoogleDisconnect, setConfirmGoogleDisconnect] = useState(false);
+
+  useEffect(() => {
+    if (!search || handledWidgetSearch.current === search) return;
+    const params = new URLSearchParams(search);
+    const date = params.get('date');
+    const eventId = params.get('event');
+    if (!date && !eventId) return;
+    if (cloudStatus === 'idle' || cloudStatus === 'loading') return;
+    handledWidgetSearch.current = search;
+    let targetDate = date;
+    if (eventId?.startsWith('local:')) {
+      const match = /^local:(.*):(\d{4}-\d{2}-\d{2})$/.exec(eventId);
+      const item = match ? schedule.find((entry) => entry.id === match[1]) : undefined;
+      if (item && match) {
+        targetDate = match[2];
+        setSelected({ ...item, date: match[2] });
+      }
+    }
+    if (targetDate) {
+      const parsed = new Date(`${targetDate}T12:00:00`);
+      if (!Number.isNaN(parsed.getTime()) && localDate(parsed) === targetDate) {
+        setCursor(parsed);
+        setView('day');
+      }
+    }
+    navigate('/timetable', { replace: true });
+  }, [search, cloudStatus, schedule, navigate]);
 
   const [title, setTitle] = useState('');
   const [date, setDate] = useState(localDate());

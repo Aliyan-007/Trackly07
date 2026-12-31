@@ -1,9 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useLocation, useSearch } from 'wouter';
 import { ContextualAI } from '../components/shared/ContextualAI';
 import { ActionMenu } from '../components/shared/ActionMenu';
 import { TaskForm } from '../components/tasks/TaskForm';
 import { Page } from '../layouts/AppLayout';
 import { useTracklyStore } from '../stores/useTracklyStore';
+import { useCloudSync } from '../contexts/CloudSync';
 import { Modal } from '../components/ui/Modal';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { EmptyState } from '../components/shared/Feedback';
@@ -18,12 +20,38 @@ const priorityClass: Record<Priority, string> = {
 
 export function Tasks() {
   const { tasks, updateTask, deleteTask } = useTracklyStore();
+  const { status: cloudStatus } = useCloudSync();
+  const [, navigate] = useLocation();
+  const search = useSearch();
+  const handledWidgetSearch = useRef('');
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<'all' | 'open' | 'done'>('all');
   const [add, setAdd] = useState(false);
   const [aiOpen, setAiOpen] = useState(false);
   const [selected, setSelected] = useState<Task | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+
+  // Consume credential-free widget navigation once. Quick add uses the same
+  // TaskForm as the in-app Add action; task taps open the existing detail modal.
+  useEffect(() => {
+    if (!search || handledWidgetSearch.current === search) return;
+    const params = new URLSearchParams(search);
+    const addTask = params.get('add') === '1';
+    const taskId = params.get('task');
+    if (!addTask && !taskId) return;
+    if (taskId && (cloudStatus === 'idle' || cloudStatus === 'loading')) return;
+    handledWidgetSearch.current = search;
+    if (addTask) setAdd(true);
+    if (taskId) {
+      const task = tasks.find((item) => item.id === taskId);
+      if (task && params.get('action') === 'toggle') {
+        updateTask(task.id, { status: task.status === 'done' ? 'todo' : 'done' });
+      } else if (task) {
+        setSelected(task);
+      }
+    }
+    navigate('/tasks', { replace: true });
+  }, [search, tasks, updateTask, cloudStatus, navigate]);
 
   const list = tasks.filter((task) => {
     if (task.archived || !task.title.toLowerCase().includes(query.toLowerCase())) return false;

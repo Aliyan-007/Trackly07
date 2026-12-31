@@ -4,4 +4,12 @@
     <string name="title_activity_main">Trackly</string>
     <string name="package_name">app.trackly.android</string>
     <string name="custom_url_scheme">trackly</string>
+    <string name="widget_tasks_label">Today’s Tasks</string>
+    <string name="widget_calendar_label">Upcoming Calendar</string>
+    <string name="widget_habits_label">Habit Progress</string>
+    <string name="widget_quick_add_label">Quick Add Task</string>
+    <string name="widget_tasks_description">Today’s real tasks, completion controls, and quick add.</string>
+    <string name="widget_calendar_description">Upcoming local and connected Google Calendar events.</string>
+    <string name="widget_habits_description">Daily habit completion and remaining progress.</string>
+    <string name="widget_quick_add_description">Open Trackly’s existing task-creation flow.</string>
 </resources>

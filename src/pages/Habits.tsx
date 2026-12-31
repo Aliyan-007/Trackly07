@@ -1,8 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useLocation, useSearch } from 'wouter';
 import { ContextualAI } from '../components/shared/ContextualAI';
 import { ActionMenu } from '../components/shared/ActionMenu';
 import { Page } from '../layouts/AppLayout';
 import { useTracklyStore } from '../stores/useTracklyStore';
+import { useCloudSync } from '../contexts/CloudSync';
 import { Modal } from '../components/ui/Modal';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import {
@@ -55,6 +57,10 @@ const currentStreak = (completed: string[]) => {
 export function Habits() {
   const { habits, toggleHabit, addHabit, updateHabit, addSchedule, deleteHabit } =
     useTracklyStore();
+  const { status: cloudStatus } = useCloudSync();
+  const [, navigate] = useLocation();
+  const search = useSearch();
+  const handledWidgetSearch = useRef('');
   const [adding, setAdding] = useState(false);
   const [aiOpen, setAiOpen] = useState(false);
   const [editing, setEditing] = useState<Habit | null>(null);
@@ -66,6 +72,26 @@ export function Habits() {
   const [day, setDay] = useState(1);
   const [start, setStart] = useState('18:00');
   const [deleting, setDeleting] = useState<Pick<Habit, 'id' | 'name'> | null>(null);
+
+  useEffect(() => {
+    if (!search || handledWidgetSearch.current === search) return;
+    const params = new URLSearchParams(search);
+    const habitId = params.get('habit');
+    if (!habitId) return;
+    if (cloudStatus === 'idle' || cloudStatus === 'loading') return;
+    handledWidgetSearch.current = search;
+    const habit = habits.find((item) => item.id === habitId);
+    if (habit && params.get('action') === 'toggle') {
+      toggleHabit(habit.id);
+    } else if (habit) {
+      setEditing(habit);
+      setEditName(habit.name);
+      setEditColor(habit.color);
+      setEditTarget(habit.target);
+    }
+    navigate('/habits', { replace: true });
+  }, [search, habits, toggleHabit, cloudStatus, navigate]);
+
   const today = localDate();
   const dates = recentDates();
   const quote = quoteOfTheDay();

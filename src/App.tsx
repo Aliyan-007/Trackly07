@@ -14,6 +14,8 @@ import { CloudSync } from './contexts/CloudSync';
 import { NativeAuth } from './components/shared/NativeAuth';
 import { GoogleCalendarReturn } from './components/shared/GoogleCalendarReturn';
 import { NativeLifecycle } from './components/shared/NativeLifecycle';
+import { WidgetDeepLink } from './components/shared/WidgetDeepLink';
+import { WidgetSync } from './components/shared/WidgetSync';
 import { ColdStartGate } from './components/shared/ColdStartGate';
 import { RouteTransition } from './components/shared/RouteTransition';
 import { WebAuthCallback } from './components/shared/WebAuthCallback';
@@ -92,6 +94,7 @@ function Routes() {
     <>
       <Theme />
       <CloudSync>
+        <WidgetSync />
         <Suspense fallback={<LoadingState />}>
           <Switch>
             <Route path="/">
@@ -199,6 +202,7 @@ export default function App() {
   return (
     <AuthProvider>
       <NativeLifecycle />
+      <WidgetDeepLink />
       <NativeAuth />
       <GoogleCalendarReturn />
       <ColdStartGate />
