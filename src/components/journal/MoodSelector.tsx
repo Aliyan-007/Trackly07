@@ -1,42 +1,36 @@
 import { useId } from 'react';
-import { Check } from '../shared/Icons';
 
 export const JOURNAL_MOODS = ['Reflective', 'Calm', 'Happy', 'Focused', 'Tired'] as const;
 
-const moodClass = (mood: string) => mood.toLowerCase();
-
-/** A compact segmented mood picker; the value remains the existing journal field. */
+/** Native select keeps every mood available without a permanent button grid. */
 export function MoodSelector({
   value,
   onChange,
+  disabled = false,
 }: {
   value: string;
   onChange: (mood: string) => void;
+  disabled?: boolean;
 }) {
-  const labelId = useId();
+  const id = useId();
   return (
     <div className="mood-selector-field">
-      <span className="mood-selector-label" id={labelId}>
+      <label className="mood-selector-label" htmlFor={id}>
         Mood
-      </span>
-      <div className="mood-selector" role="group" aria-labelledby={labelId}>
-        {JOURNAL_MOODS.map((mood) => {
-          const selected = value === mood;
-          return (
-            <button
-              type="button"
-              key={mood}
-              className={`mood-option mood-${moodClass(mood)}${selected ? ' selected' : ''}`}
-              aria-pressed={selected}
-              onClick={() => onChange(mood)}
-            >
-              <span className="mood-dot" aria-hidden="true" />
-              {mood}
-              {selected && <Check size={14} aria-hidden="true" />}
-            </button>
-          );
-        })}
-      </div>
+      </label>
+      <select
+        id={id}
+        className="mood-select"
+        value={value}
+        disabled={disabled}
+        onChange={(event) => onChange(event.target.value)}
+      >
+        {JOURNAL_MOODS.map((mood) => (
+          <option key={mood} value={mood}>
+            {mood}
+          </option>
+        ))}
+      </select>
     </div>
   );
 }

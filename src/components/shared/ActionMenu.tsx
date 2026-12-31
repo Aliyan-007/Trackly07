@@ -17,24 +17,18 @@ export function ActionMenu({
   label?: string;
 }) {
   const [open, setOpen] = useState(false);
-  const [closing, setClosing] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
-  const closeTimer = useRef(0);
+  const focusRequestRef = useRef<number | null>(null);
   const menuId = useId();
 
   const close = (restoreFocus = false) => {
-    if (!open || closing) return;
-    setClosing(true);
-    closeTimer.current = window.setTimeout(() => {
-      setOpen(false);
-      setClosing(false);
-      if (restoreFocus) triggerRef.current?.focus();
-    }, 160);
+    if (!open) return;
+    focusRequestRef.current = null;
+    setOpen(false);
+    if (restoreFocus) triggerRef.current?.focus();
   };
-
-  useEffect(() => () => window.clearTimeout(closeTimer.current), []);
 
   useEffect(() => {
     if (!open) return;
@@ -53,13 +47,37 @@ export function ActionMenu({
       document.removeEventListener('pointerdown', onPointerDown);
       document.removeEventListener('keydown', onKeyDown);
     };
-  }, [open, closing]);
+  }, [open]);
 
-  const focusFirst = () => {
-    window.setTimeout(
-      () => menuRef.current?.querySelector<HTMLButtonElement>('button')?.focus(),
-      0,
+  useEffect(() => {
+    if (!open || focusRequestRef.current === null) return;
+    const index = focusRequestRef.current;
+    focusRequestRef.current = null;
+    const items = Array.from(
+      menuRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') || [],
     );
+    if (items.length) items[(index + items.length) % items.length]?.focus();
+  }, [open]);
+
+  const focusItem = (index: number) => {
+    const items = Array.from(
+      menuRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') || [],
+    );
+    if (items.length) {
+      items[(index + items.length) % items.length]?.focus();
+      return;
+    }
+    // Focus after the menu has rendered, without a timer-dependent focus race.
+    focusRequestRef.current = index;
+    setOpen(true);
+  };
+
+  const toggle = () => {
+    if (open) close();
+    else {
+      focusRequestRef.current = null;
+      setOpen(true);
+    }
   };
 
   return (
@@ -72,19 +90,12 @@ export function ActionMenu({
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
-        onClick={() => {
-          if (open) close();
-          else {
-            setClosing(false);
-            setOpen(true);
-          }
-        }}
+        onClick={toggle}
         onKeyDown={(event) => {
-          if (event.key === 'ArrowDown') {
-            event.preventDefault();
-            setOpen(true);
-            focusFirst();
-          }
+          if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+          event.preventDefault();
+          if (event.key === 'ArrowDown') focusItem(0);
+          else focusItem(-1);
         }}
       >
         <Plus size={19} aria-hidden="true" />
@@ -93,20 +104,31 @@ export function ActionMenu({
         <div
           ref={menuRef}
           id={menuId}
-          className={'action-menu-popover' + (closing ? ' is-closing' : '')}
+          className="action-menu-popover"
           role="menu"
           aria-label={label}
+          aria-orientation="vertical"
           onKeyDown={(event) => {
+            if (event.key === 'Home' || event.key === 'End') {
+              event.preventDefault();
+              const items =
+                menuRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]');
+              if (items?.length) items[event.key === 'Home' ? 0 : items.length - 1]?.focus();
+              return;
+            }
             if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
             event.preventDefault();
             const items = Array.from(
               menuRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') || [],
             );
+            if (!items.length) return;
             const current = items.indexOf(document.activeElement as HTMLButtonElement);
             const next =
               event.key === 'ArrowDown'
                 ? (current + 1) % items.length
-                : (current - 1 + items.length) % items.length;
+                : current <= 0
+                  ? items.length - 1
+                  : current - 1;
             items[next]?.focus();
           }}
         >
@@ -117,8 +139,8 @@ export function ActionMenu({
               className="action-menu-item"
               key={action.id}
               onClick={() => {
-                action.onSelect();
                 close();
+                action.onSelect();
               }}
             >
               <span className="action-menu-icon" aria-hidden="true">

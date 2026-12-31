@@ -120,9 +120,9 @@ export function Landing() {
               </h2>
               <div className="landing-schedule">
                 {[
-                  ['9:00', 'Calculus II · Hall B', '#6366f1'],
-                  ['13:00', 'Psychology seminar · Room 204', '#df7c62'],
-                  ['15:00', 'Library study session', '#54a580'],
+                  ['9:00', 'Calculus II · Hall B', 'var(--t-graphic-1)'],
+                  ['13:00', 'Psychology seminar · Room 204', 'var(--t-graphic-2)'],
+                  ['15:00', 'Library study session', 'var(--t-graphic-5)'],
                 ].map(([time, label, color]) => (
                   <div key={label}>
                     <time>{time}</time>

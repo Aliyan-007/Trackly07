@@ -20,6 +20,7 @@ import {
   ChevronLeft,
 } from '../components/shared/Icons';
 import { Modal } from '../components/ui/Modal';
+import { PageHeader } from '../components/shared/PageHeader';
 
 const nav = [
   { href: '/app', label: 'Today', Icon: LayoutDashboard },
@@ -196,22 +197,23 @@ export function Page({
   actions,
   children,
   className,
+  headerClassName,
 }: {
   title: string;
   eyebrow?: string;
   actions?: ReactNode;
   children: ReactNode;
   className?: string;
+  headerClassName?: string;
 }) {
   return (
     <div className={`page-content fade-in${className ? ` ${className}` : ''}`}>
-      <header className="page-header">
-        <div className="page-heading">
-          {eyebrow && <div className="page-eyebrow">{eyebrow}</div>}
-          <h1 className="serif">{title}</h1>
-        </div>
-        {actions && <div className="page-actions">{actions}</div>}
-      </header>
+      <PageHeader
+        title={title}
+        eyebrow={eyebrow}
+        actions={actions}
+        className={headerClassName}
+      />
       {children}
     </div>
   );

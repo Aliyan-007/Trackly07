@@ -3,7 +3,7 @@ import { getPublicConfig } from './publicConfig';
 import { getAuthRedirectUrlForPlatform, type AuthRedirectPath } from '../utils/authRedirect';
 import { authDiagnostic } from '../utils/authDiagnostics';
 
-export type NetlifyFunctionName = 'assistant' | 'welcome';
+export type NetlifyFunctionName = 'assistant' | 'welcome' | 'google-calendar';
 
 type CapacitorWindow = Window & {
   WEBVIEW_SERVER_URL?: string;

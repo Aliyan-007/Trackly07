@@ -242,7 +242,7 @@ export function Assistant() {
           start: change.start,
           end: change.end,
           kind: 'study',
-          color: '#54a580',
+          color: change.color,
           location: 'AI planned',
         });
     });

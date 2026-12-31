@@ -38,6 +38,8 @@ test('keeps privileged backend configuration out of native client files', () => 
     'AI_API_KEY',
     'RESEND_API_KEY',
     'WELCOME_WEBHOOK_SECRET',
+    'GOOGLE_CALENDAR_CLIENT_SECRET',
+    'GOOGLE_CALENDAR_ENCRYPTION_KEY',
   ]) {
     assert.doesNotMatch(nativeClient, new RegExp(secret));
   }

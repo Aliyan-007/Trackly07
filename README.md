@@ -57,6 +57,28 @@ The demo stores workspace information in `localStorage` under `trackly-workspace
 
 Once authenticated, Trackly mirrors the local-first workspace to Supabase and subscribes to workspace changes, so updates from another signed-in device appear in real time. Local Storage remains an immediate offline-friendly cache.
 
+## Connect Google Calendar (optional)
+
+Google Calendar authorization is separate from Supabase Google sign-in. The Timetable keeps local sessions by default; choose **Google Calendar** in the Add dialog only when you want to create a remote event. Remote events are read-only in the Timetable panel.
+
+1. In Google Cloud, enable the Google Calendar API and create an OAuth **Web application** client. Add this exact authorized redirect URI, replacing the site hostname:
+   `https://YOUR_SITE.netlify.app/.netlify/functions/google-calendar-callback`
+   The function requires an HTTPS redirect URI. The same public HTTPS callback handles web and native authorization; native returns use the separate `trackly://calendar/callback` route. The existing Supabase `trackly://auth` contract is unchanged.
+2. Review and apply [`supabase/migrations/20261228_google_calendar_secure_vault.sql`](supabase/migrations/20261228_google_calendar_secure_vault.sql) manually in Supabase SQL Editor. It creates owner-linked, encrypted OAuth-state/token tables with client access revoked; no migration is applied automatically.
+3. Configure these **server-only** Netlify environment variables (never use a `VITE_` prefix for the secrets):
+   ```env
+   SUPABASE_URL=https://YOUR_PROJECT.supabase.co
+   SUPABASE_ANON_KEY=YOUR_SUPABASE_ANON_KEY
+   SUPABASE_SERVICE_ROLE_KEY=YOUR_SERVER_ONLY_SERVICE_ROLE_KEY
+   GOOGLE_CALENDAR_CLIENT_ID=YOUR_GOOGLE_OAUTH_CLIENT_ID
+   GOOGLE_CALENDAR_CLIENT_SECRET=YOUR_GOOGLE_OAUTH_CLIENT_SECRET
+   GOOGLE_CALENDAR_REDIRECT_URI=https://YOUR_SITE.netlify.app/.netlify/functions/google-calendar-callback
+   GOOGLE_CALENDAR_ENCRYPTION_KEY=A_HIGH_ENTROPY_RANDOM_SECRET
+   GOOGLE_CALENDAR_APP_URL=https://YOUR_SITE.netlify.app
+   ```
+   Keep a backup of the encryption key: changing it makes existing encrypted connections unusable and requires reconnecting. The browser receives only connection status and events, never Google access or refresh tokens.
+4. The requested scope is only `https://www.googleapis.com/auth/calendar.events`, which permits event retrieval and creation. Trackly does not request the broad full-calendar scope. Missing or unexpected granted scopes require reauthorization. See [CALENDAR-SECURITY.md](CALENDAR-SECURITY.md) for the code review and the remaining live deployment checks.
+
 ## Connect the AI companion
 
 The AI companion sends requests to the same-origin `/.netlify/functions/assistant` endpoint on the web and to the configured public Netlify URL in Android. It attaches the user's Supabase access token; your provider key never reaches the browser or APK. Configure these **server-only** Netlify environment variables:

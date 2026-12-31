@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import logo from '../../assets/trackly-logo.png';
 import { RefreshCw, WifiOff } from './Icons';
 import { CircularIndicator } from './CircularIndicator';
@@ -43,14 +44,39 @@ export function SkeletonBlock({ className = '' }: { className?: string }) {
   return <span className={`skeleton ${className}`} aria-hidden="true" />;
 }
 
-export function LoadingState({ label = 'Loading this section…' }: { label?: string }) {
+const LOADER_MESSAGE_DELAY_MS = 2000;
+
+/** One centered circular loader; the reassurance text appears only when loading is slow. */
+export function CenteredLoader({
+  label = 'Loading this section…',
+  className = '',
+}: {
+  label?: string;
+  className?: string;
+}) {
+  const [showDelayedMessage, setShowDelayedMessage] = useState(false);
+
+  useEffect(() => {
+    setShowDelayedMessage(false);
+    const timer = window.setTimeout(() => setShowDelayedMessage(true), LOADER_MESSAGE_DELAY_MS);
+    return () => window.clearTimeout(timer);
+  }, []);
+
   return (
-    <div className="loading-state" role="status">
-      <CircularIndicator />
-      <h2 className="serif">{label}</h2>
-      <p>Your workspace will be ready in a moment.</p>
+    <div
+      className={`loading-state centered-loader ${className}`.trim()}
+      role="status"
+      aria-live="polite"
+    >
+      <CircularIndicator className="centered-loader-spinner" />
+      <span className="sr-only">{label}</span>
+      {showDelayedMessage && <p>Things are getting ready...</p>}
     </div>
   );
+}
+
+export function LoadingState({ label = 'Loading this section…' }: { label?: string }) {
+  return <CenteredLoader label={label} />;
 }
 
 export function EmptyState({

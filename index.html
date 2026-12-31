@@ -1,12 +1,37 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="trackly-booting">
   <head>
     <meta charset="UTF-8" />
     <meta
       name="viewport"
       content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content"
     />
-    <meta name="theme-color" content="#f7f7f5" />
+    <meta name="theme-color" content="#000000" />
+    <style>
+      html.trackly-booting,
+      html.trackly-booting body {
+        background: #000000 !important;
+        color: #ffffff !important;
+      }
+      html.trackly-booting #root {
+        min-height: 100dvh;
+      }
+    </style>
+    <script>
+      (() => {
+        try {
+          const saved = JSON.parse(localStorage.getItem('trackly-workspace') || 'null');
+          const theme = saved?.state?.preferences?.theme;
+          if (
+            ['light', 'dark', 'superhero', 'anime', 'galaxy', 'nature', 'cyberpunk'].includes(theme)
+          ) {
+            document.documentElement.dataset.theme = theme;
+          }
+        } catch {
+          // A malformed local preference must not prevent the black startup surface.
+        }
+      })();
+    </script>
     <meta name="description" content="Trackly — Plan, track, achieve." />
     <link rel="icon" type="image/png" href="/favicon.png" />
     <title>Trackly</title>

@@ -15,8 +15,8 @@ export function NativeLifecycle() {
   const locationRef = useRef(location);
   const navigateRef = useRef(navigate);
   const [networkNotice, setNetworkNotice] = useState('');
-  const [coldStartReady, setColdStartReady] = useState(false);
-  const { loading, sessionError } = useAuth();
+  const [nativeRevealReady, setNativeRevealReady] = useState(false);
+  const { loading } = useAuth();
 
   useEffect(() => {
     locationRef.current = location;
@@ -76,17 +76,24 @@ export function NativeLifecycle() {
   }, []);
 
   useEffect(() => {
-    const complete = () => setColdStartReady(true);
-    window.addEventListener('trackly:cold-start-complete', complete);
-    return () => window.removeEventListener('trackly:cold-start-complete', complete);
+    const reveal = () => setNativeRevealReady(true);
+    window.addEventListener('trackly:cold-start-ready', reveal);
+    window.addEventListener('trackly:cold-start-complete', reveal);
+    if (document.querySelector('.cold-start-gate, .startup-screen')) reveal();
+    return () => {
+      window.removeEventListener('trackly:cold-start-ready', reveal);
+      window.removeEventListener('trackly:cold-start-complete', reveal);
+    };
   }, []);
 
-  // Keep the existing native splash up through both real session restoration and
-  // the one React logo transition. Warm starts skip the transition and reveal promptly.
+  // Hand off to the mounted React startup surface immediately. If loading is
+  // still active without a surface, keep the black native splash rather than
+  // exposing a blank WebView.
   useEffect(() => {
-    if (!isAndroidPlatform() || loading || !coldStartReady) return;
+    if (!isAndroidPlatform() || !nativeRevealReady) return;
+    if (loading && !document.querySelector('.cold-start-gate, .startup-screen')) return;
     void SplashScreen.hide().catch(() => undefined);
-  }, [loading, sessionError, coldStartReady]);
+  }, [loading, nativeRevealReady]);
 
   useEffect(() => {
     if (!isNativePlatform()) return;

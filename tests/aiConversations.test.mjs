@@ -75,8 +75,9 @@ test('malformed local history is ignored without throwing or leaking credentials
 
 test('refinement stylesheet preserves tokens, touch targets, safe areas, and reduced motion', () => {
   const css = readFileSync(new URL('../src/styles/refinement.css', import.meta.url), 'utf8');
+  const tokens = readFileSync(new URL('../src/styles/tokens.css', import.meta.url), 'utf8');
   assert.match(css, /html\[data-theme='dark'\]/);
-  assert.match(css, /--t-display:/);
+  assert.match(tokens, /--t-display:/);
   assert.match(css, /border-radius: 16px/);
   assert.match(css, /min-height: 48px/);
   assert.match(css, /env\(safe-area-inset-bottom\)/);

@@ -12,8 +12,10 @@ import { useTracklyStore } from './stores/useTracklyStore';
 import type { AppTheme } from './themes/themeConfig';
 import { CloudSync } from './contexts/CloudSync';
 import { NativeAuth } from './components/shared/NativeAuth';
+import { GoogleCalendarReturn } from './components/shared/GoogleCalendarReturn';
 import { NativeLifecycle } from './components/shared/NativeLifecycle';
 import { ColdStartGate } from './components/shared/ColdStartGate';
+import { RouteTransition } from './components/shared/RouteTransition';
 import { WebAuthCallback } from './components/shared/WebAuthCallback';
 import { StatusBar, Style } from '@capacitor/status-bar';
 import { isAndroidPlatform } from './services/platform';
@@ -72,9 +74,12 @@ function Theme() {
   const theme = useTracklyStore((state) => state.preferences.theme);
   useEffect(() => {
     document.documentElement.dataset.theme = theme as AppTheme;
-    if (!isAndroidPlatform()) return;
     const styles = getComputedStyle(document.documentElement);
     const background = styles.getPropertyValue('--t-bg').trim() || '#fbfbfa';
+    if (!document.documentElement.classList.contains('trackly-booting')) {
+      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', background);
+    }
+    if (!isAndroidPlatform()) return;
     void StatusBar.setBackgroundColor({ color: background }).catch(() => undefined);
     void StatusBar.setStyle({
       style: isLightColor(background) ? Style.Dark : Style.Light,
@@ -195,7 +200,9 @@ export default function App() {
     <AuthProvider>
       <NativeLifecycle />
       <NativeAuth />
+      <GoogleCalendarReturn />
       <ColdStartGate />
+      <RouteTransition />
       <WebAuthCallback />
       <Routes />
     </AuthProvider>

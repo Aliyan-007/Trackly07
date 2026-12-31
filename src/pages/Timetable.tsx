@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Page } from '../layouts/AppLayout';
 import { useTracklyStore } from '../stores/useTracklyStore';
 import { Modal } from '../components/ui/Modal';
@@ -6,12 +6,36 @@ import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { TimetableSkeleton } from '../components/shared/Feedback';
 import { ActionMenu } from '../components/shared/ActionMenu';
 import { useCloudSync } from '../contexts/CloudSync';
-import { Plus, ChevronLeft, ChevronRight, Trash2, Sparkles } from '../components/shared/Icons';
+import {
+  Plus,
+  ChevronLeft,
+  ChevronRight,
+  Trash2,
+  Sparkles,
+  CalendarDays,
+  RefreshCw,
+} from '../components/shared/Icons';
 import { AISchedule } from '../components/timetable/AISchedule';
 import type { ScheduleItem } from '../types';
 import { addDays, getEventDate, localDate, sameEvent, weekStart } from '../utils/date';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import { COMPACT_CALENDAR_MAX_WIDTH } from '../utils/responsive';
+import { paletteAlpha, paletteColor } from '../utils/palette';
+import {
+  GOOGLE_CALENDAR_CALLBACK_EVENT,
+  connectGoogleCalendar,
+  consumeGoogleCalendarCallback,
+  createGoogleCalendarEvent,
+  disconnectGoogleCalendar,
+  getGoogleCalendarStatus,
+  googleCalendarErrorMessage,
+  listGoogleCalendarEvents,
+  type GoogleCalendarCallbackStatus,
+  type GoogleCalendarEvent,
+  type GoogleCalendarStatus,
+} from '../services/googleCalendar';
+import { isSupabaseConfigured } from '../services/supabase';
+import { isNativePlatform } from '../services/platform';
 
 type View = 'day' | 'week' | 'month' | 'agenda';
 
@@ -48,6 +72,20 @@ export function Timetable() {
   const [cursor, setCursor] = useState(new Date());
   const [add, setAdd] = useState(false);
   const [ai, setAi] = useState(false);
+  const [googleStatus, setGoogleStatus] = useState<GoogleCalendarStatus>({
+    configured: false,
+    connected: false,
+  });
+  const [googleEvents, setGoogleEvents] = useState<GoogleCalendarEvent[]>([]);
+  const [googleError, setGoogleError] = useState('');
+  const [googleNotice, setGoogleNotice] = useState('');
+  const [googleStatusLoading, setGoogleStatusLoading] = useState(false);
+  const [googleEventsLoading, setGoogleEventsLoading] = useState(false);
+  const [googleConnecting, setGoogleConnecting] = useState(false);
+  const [googleSaving, setGoogleSaving] = useState(false);
+  const [googleRefreshKey, setGoogleRefreshKey] = useState(0);
+  const [googleDestination, setGoogleDestination] = useState<'local' | 'google'>('local');
+  const [confirmGoogleDisconnect, setConfirmGoogleDisconnect] = useState(false);
 
   const [title, setTitle] = useState('');
   const [date, setDate] = useState(localDate());
@@ -58,6 +96,101 @@ export function Timetable() {
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   const today = localDate();
+
+  const refreshGoogleStatus = useCallback(async (announce = false) => {
+    if (!isSupabaseConfigured) {
+      setGoogleStatus({ configured: false, connected: false });
+      setGoogleEvents([]);
+      if (announce) setGoogleError('Sign in to Trackly before connecting Google Calendar.');
+      return;
+    }
+    setGoogleStatusLoading(true);
+    try {
+      const next = await getGoogleCalendarStatus();
+      setGoogleStatus(next);
+      setGoogleError('');
+      if (announce) {
+        setGoogleNotice(
+          next.connected
+            ? 'Google Calendar connected. Your local timetable is unchanged.'
+            : next.configured
+              ? 'Google Calendar is not connected. You can try again.'
+              : 'Google Calendar setup is incomplete. Check the server configuration.',
+        );
+      }
+      setGoogleRefreshKey((key) => key + 1);
+    } catch (cause) {
+      setGoogleStatus((current) => ({ ...current, connected: false }));
+      setGoogleError(googleCalendarErrorMessage(cause));
+      if (announce) setGoogleNotice('');
+    } finally {
+      setGoogleStatusLoading(false);
+    }
+  }, []);
+
+  const handleGoogleCallback = useCallback(
+    (status: GoogleCalendarCallbackStatus) => {
+      if (status === 'connected') {
+        setGoogleNotice('Finishing Google Calendar authorization…');
+        setGoogleError('');
+        void refreshGoogleStatus(true);
+      } else if (status === 'cancelled') {
+        setGoogleNotice('Google Calendar authorization was cancelled. You can try again.');
+      } else {
+        setGoogleError('Google Calendar could not be connected. Please try again.');
+      }
+    },
+    [refreshGoogleStatus],
+  );
+
+  useEffect(() => {
+    void refreshGoogleStatus();
+  }, [refreshGoogleStatus]);
+
+  useEffect(() => {
+    const initial = consumeGoogleCalendarCallback();
+    if (initial) handleGoogleCallback(initial);
+    const listener = (event: Event) => {
+      const status = (event as CustomEvent<GoogleCalendarCallbackStatus>).detail;
+      if (status === 'connected' || status === 'cancelled' || status === 'error') {
+        // The global native listener also persists a status for cold starts.
+        // Clear it when an already mounted Timetable receives the event.
+        consumeGoogleCalendarCallback();
+        handleGoogleCallback(status);
+      }
+    };
+    window.addEventListener(GOOGLE_CALENDAR_CALLBACK_EVENT, listener);
+    return () => window.removeEventListener(GOOGLE_CALENDAR_CALLBACK_EVENT, listener);
+  }, [handleGoogleCallback]);
+
+  const handleGoogleConnect = async () => {
+    setGoogleConnecting(true);
+    setGoogleError('');
+    setGoogleNotice('');
+    try {
+      await connectGoogleCalendar(isNativePlatform() ? 'native' : 'web');
+    } catch (cause) {
+      setGoogleError(googleCalendarErrorMessage(cause));
+    } finally {
+      setGoogleConnecting(false);
+    }
+  };
+
+  const handleGoogleDisconnect = async () => {
+    setGoogleConnecting(true);
+    setGoogleError('');
+    try {
+      await disconnectGoogleCalendar();
+      setGoogleStatus({ configured: true, connected: false });
+      setGoogleEvents([]);
+      setGoogleNotice('Google Calendar disconnected. Local calendar events were not changed.');
+      setConfirmGoogleDisconnect(false);
+    } catch (cause) {
+      setGoogleError(googleCalendarErrorMessage(cause));
+    } finally {
+      setGoogleConnecting(false);
+    }
+  };
 
   const week = useMemo(
     () =>
@@ -130,6 +263,49 @@ export function Timetable() {
     return Array.from({ length: 42 }, (_, index) => addDays(startOfCalendar, index));
   }, [cursor, preferences.weekStartsMonday]);
 
+  const googleRange = useMemo(() => {
+    let rawStart = cursor;
+    let rawEnd = addDays(cursor, 1);
+    if (view === 'week') {
+      rawStart = week[0];
+      rawEnd = addDays(week[6], 1);
+    } else if (view === 'month') {
+      rawStart = calendarDays[0];
+      rawEnd = addDays(calendarDays[41], 1);
+    } else if (view === 'agenda') {
+      rawEnd = addDays(cursor, 14);
+    }
+    const startOfDay = (value: Date) =>
+      new Date(value.getFullYear(), value.getMonth(), value.getDate());
+    const start = startOfDay(rawStart);
+    const end = startOfDay(rawEnd);
+    return { start: start.toISOString(), end: (end > start ? end : addDays(start, 1)).toISOString() };
+  }, [calendarDays, cursor, view, week]);
+
+  useEffect(() => {
+    if (!googleStatus.connected) {
+      setGoogleEvents([]);
+      return;
+    }
+    let active = true;
+    setGoogleEventsLoading(true);
+    listGoogleCalendarEvents(googleRange.start, googleRange.end)
+      .then((events) => {
+        if (!active) return;
+        setGoogleEvents(events);
+        setGoogleError('');
+      })
+      .catch((cause) => {
+        if (active) setGoogleError(googleCalendarErrorMessage(cause));
+      })
+      .finally(() => {
+        if (active) setGoogleEventsLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [googleRange.end, googleRange.start, googleRefreshKey, googleStatus.connected]);
+
   const handleDelete = () => {
     if (!selected) return;
 
@@ -143,12 +319,69 @@ export function Timetable() {
     setDate(localDate());
     setStart('09:00');
     setEnd('10:00');
+    setGoogleDestination('local');
+  };
+
+  const saveNewEvent = async () => {
+    const trimmedTitle = title.trim();
+    if (!trimmedTitle || mins(end) <= mins(start)) return;
+
+    if (googleDestination === 'google') {
+      if (!googleStatus.connected) {
+        setGoogleError('Connect Google Calendar before saving to Google.');
+        return;
+      }
+      const startDate = new Date(`${date}T${start}:00`);
+      const endDate = new Date(`${date}T${end}:00`);
+      if (
+        Number.isNaN(startDate.getTime()) ||
+        Number.isNaN(endDate.getTime()) ||
+        endDate <= startDate
+      ) {
+        setGoogleError('Choose a valid date and time for the Google Calendar event.');
+        return;
+      }
+      setGoogleSaving(true);
+      setGoogleError('');
+      try {
+        await createGoogleCalendarEvent({
+          title: trimmedTitle,
+          start: startDate.toISOString(),
+          end: endDate.toISOString(),
+          location: 'Calendar session',
+        });
+        setGoogleNotice('Event added to Google Calendar. Your local timetable was not changed.');
+        setGoogleRefreshKey((key) => key + 1);
+        resetAddForm();
+        setAdd(false);
+      } catch (cause) {
+        setGoogleError(googleCalendarErrorMessage(cause));
+      } finally {
+        setGoogleSaving(false);
+      }
+      return;
+    }
+
+    const chosen = new Date(`${date}T00:00:00`);
+    addSchedule({
+      title: trimmedTitle,
+      day: chosen.getDay(),
+      date,
+      start,
+      end,
+      kind: 'study',
+      color: '#54a580',
+      location: 'Calendar session',
+    });
+    resetAddForm();
+    setAdd(false);
   };
 
   return (
     <Page
       title="Calendar"
       eyebrow={range}
+      headerClassName="calendar-page-header"
       actions={
         <div className="calendar-actions">
           <div className="calendar-navigation" aria-label="Calendar navigation">
@@ -180,6 +413,18 @@ export function Timetable() {
                 onSelect: () => setAi(true),
               },
               {
+                id: 'google-calendar',
+                label: googleStatus.connected ? 'Refresh Google Calendar' : 'Connect Google Calendar',
+                icon: googleStatus.connected ? <RefreshCw size={17} /> : <CalendarDays size={17} />,
+                onSelect: () => {
+                  if (googleStatus.connected) {
+                    setGoogleRefreshKey((key) => key + 1);
+                  } else {
+                    void handleGoogleConnect();
+                  }
+                },
+              },
+              {
                 id: 'add',
                 label: 'Add',
                 icon: <Plus size={17} />,
@@ -193,6 +438,97 @@ export function Timetable() {
         </div>
       }
     >
+      <section className="card google-calendar-panel" aria-labelledby="google-calendar-heading">
+        <div className="google-calendar-panel-heading">
+          <div>
+            <span className="eyebrow">GOOGLE CALENDAR</span>
+            <h2 id="google-calendar-heading">Your events, in one place</h2>
+            <p>
+              {googleStatusLoading
+                ? 'Checking your Google Calendar connection…'
+                : googleStatus.connected
+                  ? 'Connected. Google events below are read-only; local sessions stay separate.'
+                  : 'Connect Google separately to view and create events. Your local timetable still works.'}
+            </p>
+          </div>
+          <div className="google-calendar-panel-actions">
+            {googleStatus.connected ? (
+              <>
+                <button
+                  type="button"
+                  className="btn btn-soft"
+                  disabled={googleEventsLoading}
+                  onClick={() => setGoogleRefreshKey((key) => key + 1)}
+                >
+                  <RefreshCw size={16} /> Refresh
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-soft"
+                  disabled={googleConnecting}
+                  onClick={() => setConfirmGoogleDisconnect(true)}
+                >
+                  Disconnect
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={googleConnecting || googleStatusLoading}
+                onClick={() => void handleGoogleConnect()}
+              >
+                <CalendarDays size={16} />
+                {googleConnecting ? 'Opening Google…' : 'Connect Google Calendar'}
+              </button>
+            )}
+          </div>
+        </div>
+        <p className="google-calendar-security-note">
+          Google authorization is separate from Trackly sign-in. Tokens remain encrypted on the server.
+        </p>
+        {googleError && (
+          <p className="form-error google-calendar-message" role="alert">
+            {googleError}
+          </p>
+        )}
+        {googleNotice && (
+          <p className="google-calendar-message google-calendar-success" role="status">
+            {googleNotice}
+          </p>
+        )}
+        {googleStatus.connected && (
+          <div className="google-calendar-events">
+            <h3>Events in this view</h3>
+            {googleEventsLoading ? (
+              <p className="muted">Loading Google events…</p>
+            ) : googleEvents.length ? (
+              <ul>
+                {googleEvents.map((event) => {
+                  const link = safeGoogleEventLink(event.htmlLink);
+                  return (
+                    <li key={event.id || `${event.summary}-${event.start?.dateTime || event.start?.date}`}>
+                      <div>
+                        <b>{event.summary || 'Untitled event'}</b>
+                        <time>{formatGoogleEventTime(event)}</time>
+                        {event.location && <small>{event.location}</small>}
+                      </div>
+                      {link && (
+                        <a href={link} target="_blank" rel="noreferrer" aria-label={`Open ${event.summary} in Google Calendar`}>
+                          Open
+                        </a>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <p className="muted">No Google events in this view.</p>
+            )}
+          </div>
+        )}
+      </section>
+
       <div className="calendar-views" role="tablist">
         {(['day', 'week', 'month', 'agenda'] as View[]).map((item) => (
           <button
@@ -365,28 +701,7 @@ export function Timetable() {
             className="stack-form"
             onSubmit={(event) => {
               event.preventDefault();
-
-              const trimmedTitle = title.trim();
-
-              if (!trimmedTitle || mins(end) <= mins(start)) {
-                return;
-              }
-
-              const chosen = new Date(`${date}T00:00:00`);
-
-              addSchedule({
-                title: trimmedTitle,
-                day: chosen.getDay(),
-                date,
-                start,
-                end,
-                kind: 'study',
-                color: '#54a580',
-                location: 'Calendar session',
-              });
-
-              resetAddForm();
-              setAdd(false);
+              void saveNewEvent();
             }}
           >
             <input
@@ -424,14 +739,92 @@ export function Timetable() {
               />
             </div>
 
-            <button className="btn btn-primary" type="submit">
-              Add to calendar
+            {googleStatus.connected && (
+              <div className="google-event-destination">
+                <label htmlFor="google-event-destination">Save event to</label>
+                <select
+                  id="google-event-destination"
+                  className="input"
+                  value={googleDestination}
+                  onChange={(event) => setGoogleDestination(event.target.value as 'local' | 'google')}
+                >
+                  <option value="local">Trackly calendar (local)</option>
+                  <option value="google">Google Calendar</option>
+                </select>
+              </div>
+            )}
+            {add && googleError && (
+              <p className="form-error" role="alert">
+                {googleError}
+              </p>
+            )}
+            <button className="btn btn-primary" type="submit" disabled={googleSaving}>
+              {googleSaving
+                ? 'Saving…'
+                : googleDestination === 'google' && googleStatus.connected
+                  ? 'Add to Google Calendar'
+                  : 'Add to calendar'}
             </button>
           </form>
         </Modal>
       )}
+
+      {confirmGoogleDisconnect && (
+        <Modal
+          title="Disconnect Google Calendar?"
+          onClose={() => setConfirmGoogleDisconnect(false)}
+        >
+          <div className="stack-form">
+            <p>
+              This removes Trackly’s server-side Google authorization. Events already in Google
+              Calendar and your local timetable will not be deleted.
+            </p>
+            <div className="button-row">
+              <button
+                type="button"
+                className="btn btn-soft"
+                onClick={() => setConfirmGoogleDisconnect(false)}
+              >
+                Keep connected
+              </button>
+              <button
+                type="button"
+                className="btn btn-danger"
+                disabled={googleConnecting}
+                onClick={() => void handleGoogleDisconnect()}
+              >
+                {googleConnecting ? 'Disconnecting…' : 'Disconnect'}
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
     </Page>
   );
+}
+
+function formatGoogleEventTime(event: GoogleCalendarEvent): string {
+  const format = (value: GoogleCalendarEvent['start']) => {
+    const raw = value?.dateTime || value?.date;
+    if (!raw) return 'Time not provided';
+    const parsed = value?.date ? new Date(`${raw}T00:00:00`) : new Date(raw);
+    if (Number.isNaN(parsed.getTime())) return raw;
+    const options: Intl.DateTimeFormatOptions = value?.dateTime
+      ? { dateStyle: 'medium', timeStyle: 'short' }
+      : { dateStyle: 'medium' };
+    return new Intl.DateTimeFormat(undefined, options).format(parsed);
+  };
+  return `${format(event.start)} – ${format(event.end)}`;
+}
+
+function safeGoogleEventLink(value?: string): string | undefined {
+  if (!value) return undefined;
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' ? url.toString() : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 function MobileWeek({
@@ -474,7 +867,7 @@ function MobileWeek({
                   type="button"
                   className="mobile-week-event"
                   key={item.id}
-                  style={{ borderColor: item.color }}
+                  style={{ borderColor: paletteColor(item.color) }}
                   onClick={() => onEdit(item)}
                   aria-label={`Edit ${item.title}, ${item.start} to ${item.end}`}
                 >
@@ -788,8 +1181,8 @@ function EventBlock({
         top,
         width: 'calc((100% - 56px) / 7 - 8px)',
         height,
-        borderColor: item.color,
-        background: `${item.color}26`,
+        borderColor: paletteColor(item.color),
+        background: paletteAlpha(item.color),
         transform:
           offset.x || offset.y ? `translate(${offset.x}px, ${offset.y}px) scale(1.03)` : undefined,
       }}
@@ -831,7 +1224,7 @@ function DayView({
                   <article
                     key={event.id}
                     style={{
-                      borderColor: event.color,
+                      borderColor: paletteColor(event.color),
                     }}
                   >
                     <b>{event.title}</b>
@@ -923,7 +1316,7 @@ function MonthView({
                   <i
                     key={event.id}
                     style={{
-                      background: event.color,
+                      background: paletteColor(event.color),
                     }}
                   >
                     {event.title}
@@ -962,7 +1355,7 @@ function Agenda({ start, events }: { start: Date; events: (date: Date) => Schedu
               <article
                 key={event.id}
                 style={{
-                  borderColor: event.color,
+                  borderColor: paletteColor(event.color),
                 }}
               >
                 <b>

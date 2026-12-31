@@ -60,6 +60,8 @@ The Supabase anon key is public by design. AI, Resend, webhook, and service-role
 
    Also retain the appropriate public web callbacks for the independent web build. Configure Google OAuth and email confirmation/password recovery using the existing Supabase project. These dashboard changes were not made during this task.
 
+   Optional Google Calendar authorization is deliberately separate: its public HTTPS Netlify callback returns `trackly://calendar/callback`, not a Supabase `trackly://auth` URL. Do not add the Calendar route to the Supabase redirect list. See [README.md](README.md#connect-google-calendar-optional) for the Google Cloud callback and encrypted server-vault setup.
+
 3. Confirm that the existing private `study-materials` bucket, owner-scoped RLS policies, and server-side `consume_study_upload_quota` / `check_ai_rate_limit` functions are deployed and working. The security migration was not executed or validated during this Android work.
 4. The separate `supabase/migrations/20261228_welcome_email_delivery_outbox.sql` migration is **not applied or required for Android setup**. Do not apply it as part of Android setup. Welcome delivery remains optional and best-effort; webhook email sending remains disabled.
 5. No SQL, remote Supabase configuration, Netlify deployment, real email, or paid AI request was performed. Any database or remote configuration change needs separate explicit approval.

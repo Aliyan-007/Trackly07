@@ -197,7 +197,10 @@ test('native launch and auth configuration preserve secure deep links', () => {
   assert.match(lifecycle, /SplashScreen\.hide/);
   assert.match(lifecycle, /loading/);
   assert.match(manifest, /android:windowSoftInputMode="adjustResize"/);
-  assert.equal((manifest.match(/android:scheme="trackly"/g) || []).length, 1);
+  assert.equal((manifest.match(/android:scheme="trackly"/g) || []).length, 2);
+  assert.match(manifest, /android:host="auth"/);
+  assert.match(manifest, /android:host="calendar" android:path="\/callback"/);
+  assert.match(read('src/components/shared/GoogleCalendarReturn.tsx'), /appUrlOpen/);
   assert.match(redirect, /NATIVE_AUTH_REDIRECT_BASE = 'trackly:\/\/auth'/);
   assert.match(redirect, /url\.protocol === 'trackly:'/);
   assert.match(read('src/components/shared/PasswordInput.tsx'), /Show|Hide/);

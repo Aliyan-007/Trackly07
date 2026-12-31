@@ -6,27 +6,9 @@
     BlinkMacSystemFont,
     'Segoe UI',
     sans-serif;
-  color: #181817;
-  background: #fbfbfa;
+  color: var(--t-ink);
+  background: var(--t-bg);
   font-synthesis: none;
-  --ink: #111110;
-  --paper: #fbfbfa;
-  --line: #e8e8e4;
-  --accent: #ff5a1f;
-  --t-bg: #fbfbfa;
-  --t-surface: #ffffff;
-  --t-ink: #181817;
-  --t-muted: #686862;
-  --t-border: #e3e3de;
-  --t-primary: #171717;
-  --t-on-primary: #ffffff;
-  --t-accent: #c44d2d;
-  --t-glow: transparent;
-  --t-font: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --t-display: Georgia, 'Times New Roman', serif;
-  --danger: #a43f35;
-  --danger-soft: #f9eeee;
-  color-scheme: light;
 }
 
 * {
@@ -176,7 +158,7 @@ img {
 }
 .btn-danger {
   background: var(--t-danger);
-  color: #fff;
+  color: var(--t-on-danger);
 }
 .btn-danger-soft {
   background: var(--t-danger-soft);
@@ -553,7 +535,7 @@ input[type='checkbox'] {
   justify-content: center;
   padding: 16px;
   overflow-y: auto;
-  background: rgb(0 0 0 / 48%);
+  background: var(--t-overlay);
 }
 .modal-panel {
   width: min(520px, 100%);
@@ -972,13 +954,13 @@ input[type='checkbox'] {
   height: 10px;
   flex: 0 0 auto;
   border-radius: 50%;
-  background: #6b8fc9;
+  background: var(--t-graphic-5);
 }
 .priority-dot.high {
-  background: #df7c62;
+  background: var(--t-graphic-2);
 }
 .priority-dot.medium {
-  background: #c59d5f;
+  background: var(--t-graphic-3);
 }
 .habit-toggle {
   display: flex;
@@ -1159,16 +1141,16 @@ input[type='checkbox'] {
   flex: 0 0 auto;
 }
 .task-priority-high {
-  background: #f4eeee;
-  color: #a44e42;
+  background: var(--t-danger-soft);
+  color: var(--t-danger);
 }
 .task-priority-medium {
-  background: #f5f0e5;
-  color: #8a672e;
+  background: var(--t-warning-soft);
+  color: var(--t-warning);
 }
 .task-priority-low {
-  background: #eaf0f7;
-  color: #4e6f96;
+  background: var(--t-info-soft);
+  color: var(--t-info);
 }
 .task-open {
   display: grid;
@@ -1235,7 +1217,7 @@ input[type='checkbox'] {
   flex: 0 0 auto;
   place-items: center;
   border-radius: 8px;
-  color: #fff;
+  color: var(--t-on-graphic);
 }
 .suggestion > span:nth-child(2) {
   min-width: 0;
@@ -1285,7 +1267,7 @@ input[type='checkbox'] {
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  color: #b66b35;
+  color: var(--t-warning);
   font-size: 12px;
   font-weight: 750;
 }
@@ -1552,6 +1534,15 @@ input[type='checkbox'] {
 .journal-full .note-body {
   background: var(--journal-surface);
   border-color: var(--journal-border);
+}
+.journal-full .note-item.selected,
+.journal-full .journal-list button.selected {
+  background: color-mix(in srgb, var(--journal-ink) 10%, var(--journal-surface));
+  color: var(--journal-ink);
+}
+.journal-full .note-item.selected span,
+.journal-full .journal-list button.selected span {
+  color: var(--journal-ink);
 }
 .theme-picker {
   display: flex;
@@ -2067,7 +2058,7 @@ input[type='checkbox'] {
   white-space: nowrap;
 }
 .month-grid i {
-  color: #fff;
+  color: var(--t-on-graphic);
 }
 .month-grid em {
   color: var(--t-accent);
@@ -2549,94 +2540,8 @@ input[type='checkbox'] {
   accent-color: var(--t-primary);
 }
 
-/* Theme tokens remain available without theme-specific layout overrides. */
-html[data-theme='dark'] {
-  --t-bg: #111111;
-  --t-surface: #1c1c1c;
-  --t-ink: #f4f2ec;
-  --t-muted: #b1afa7;
-  --t-border: #363632;
-  --t-primary: #f4f2ec;
-  --t-on-primary: #171717;
-  --t-accent: #ff9a70;
-  --danger: #ff9a8d;
-  --danger-soft: #3b2525;
-  color-scheme: dark;
-}
-html[data-theme='superhero'] {
-  --t-bg: #edf4ff;
-  --t-surface: #ffffff;
-  --t-ink: #17233c;
-  --t-muted: #52647e;
-  --t-border: #c7d7ef;
-  --t-primary: #2457d6;
-  --t-on-primary: #ffffff;
-  --t-accent: #e65b2a;
-  --t-glow: #2457d622;
-}
-html[data-theme='anime'] {
-  --t-bg: #fff5fa;
-  --t-surface: #fffafc;
-  --t-ink: #49354a;
-  --t-muted: #806b80;
-  --t-border: #ead4e2;
-  --t-primary: #9b5c91;
-  --t-on-primary: #ffffff;
-  --t-accent: #d47b9e;
-}
-html[data-theme='galaxy'] {
-  --t-bg: #151329;
-  --t-surface: #211d3b;
-  --t-ink: #f0ebff;
-  --t-muted: #b9afd4;
-  --t-border: #393257;
-  --t-primary: #b9a4ff;
-  --t-on-primary: #211638;
-  --t-accent: #ff9bd2;
-  --t-glow: #b9a4ff55;
-  color-scheme: dark;
-}
-html[data-theme='nature'] {
-  --t-bg: #f0f5ec;
-  --t-surface: #fbfdf8;
-  --t-ink: #263d2c;
-  --t-muted: #607564;
-  --t-border: #cad9c5;
-  --t-primary: #38633f;
-  --t-on-primary: #ffffff;
-  --t-accent: #b06b3d;
-}
-html[data-theme='cyberpunk'] {
-  --t-bg: #101418;
-  --t-surface: #182127;
-  --t-ink: #e9fff4;
-  --t-muted: #9db9ae;
-  --t-border: #2d4941;
-  --t-primary: #6fffc1;
-  --t-on-primary: #10251c;
-  --t-accent: #ff70c8;
-  --t-glow: #6fffc144;
-  color-scheme: dark;
-}
-html[data-theme='dark'] .task-priority-high,
-html[data-theme='galaxy'] .task-priority-high,
-html[data-theme='cyberpunk'] .task-priority-high {
-  background: #493031;
-  color: #ffb1a4;
-}
-html[data-theme='dark'] .task-priority-medium,
-html[data-theme='galaxy'] .task-priority-medium,
-html[data-theme='cyberpunk'] .task-priority-medium {
-  background: #453b29;
-  color: #e5c68e;
-}
-html[data-theme='dark'] .task-priority-low,
-html[data-theme='galaxy'] .task-priority-low,
-html[data-theme='cyberpunk'] .task-priority-low {
-  background: #293b4d;
-  color: #b6d2ee;
-}
-
+/* Global color tokens live in tokens.css; only component-specific status colors
+ * belong here. */
 /* Responsive layout: phones, tablets, and short landscape viewports. */
 @media (max-width: 1100px) {
   .desktop-sidebar {

@@ -29,12 +29,32 @@ export function Journal() {
   const { journalEntries: entries, setJournalEntries } = useTracklyStore();
   const [active, setActive] = useState(() => entries[0]?.id || '');
   const [aiOpen, setAiOpen] = useState(false);
-  const [theme, setTheme] = useState(() => localStorage.getItem(themeStorage) || 'Midnight');
+  const [theme, setTheme] = useState(() => {
+    try {
+      const saved = localStorage.getItem(themeStorage);
+      return themes.some((item) => item === saved) ? saved! : 'Midnight';
+    } catch {
+      return 'Midnight';
+    }
+  });
+  const [draftMood, setDraftMood] = useState('Reflective');
   const [deleting, setDeleting] = useState(false);
   const entry = entries.find((item) => item.id === active);
 
-  useEffect(() => localStorage.setItem(storage, JSON.stringify(entries)), [entries]);
-  useEffect(() => localStorage.setItem(themeStorage, theme), [theme]);
+  useEffect(() => {
+    try {
+      localStorage.setItem(storage, JSON.stringify(entries));
+    } catch {
+      // Keep editing available when device storage is restricted.
+    }
+  }, [entries]);
+  useEffect(() => {
+    try {
+      localStorage.setItem(themeStorage, theme);
+    } catch {
+      // The selected theme still works when storage is restricted.
+    }
+  }, [theme]);
   useEffect(() => {
     if (!entries.some((item) => item.id === active)) setActive(entries[0]?.id || '');
   }, [entries, active]);
@@ -44,7 +64,7 @@ export function Journal() {
       id: crypto.randomUUID(),
       title: 'Today’s entry',
       content: '',
-      mood: 'Reflective',
+      mood: draftMood,
       date: new Date().toLocaleDateString(),
     };
     setJournalEntries([item, ...entries]);
@@ -52,6 +72,10 @@ export function Journal() {
   };
   const update = (patch: Partial<JournalEntry>) =>
     setJournalEntries(entries.map((item) => (item.id === active ? { ...item, ...patch } : item)));
+  const changeMood = (mood: string) => {
+    setDraftMood(mood);
+    if (entry) update({ mood });
+  };
   const remove = () => {
     const remaining = entries.filter((item) => item.id !== active);
     setJournalEntries(remaining);
@@ -102,18 +126,28 @@ export function Journal() {
               chosen mood.
             </p>
           </div>
-          <div className="theme-picker" aria-label="Journal themes">
-            {themes.map((item) => (
-              <button
-                key={item}
-                type="button"
-                className={theme === item ? 'active' : ''}
-                aria-pressed={theme === item}
-                onClick={() => setTheme(item)}
+          <div className="journal-selects">
+            <div className="journal-select-field">
+              <label className="journal-select-label" htmlFor="journal-theme">
+                Theme
+              </label>
+              <select
+                id="journal-theme"
+                className="journal-theme-select"
+                value={theme}
+                onChange={(event) => setTheme(event.target.value)}
               >
-                {item}
-              </button>
-            ))}
+                {themes.map((item) => (
+                  <option key={item} value={item}>
+                    {item}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <MoodSelector
+              value={entry?.mood || draftMood}
+              onChange={changeMood}
+            />
           </div>
         </section>
         <div className="journal-layout">
@@ -146,7 +180,6 @@ export function Journal() {
                   onChange={(event) => update({ title: event.target.value })}
                 />
                 <div className="editor-tools">
-                  <MoodSelector value={entry.mood} onChange={(mood) => update({ mood })} />
                   <button
                     type="button"
                     className="danger"

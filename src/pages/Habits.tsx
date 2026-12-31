@@ -19,6 +19,7 @@ import {
 import { localDate } from '../utils/date';
 import { quoteOfTheDay } from '../utils/quotes';
 import type { Habit } from '../types';
+import { paletteColor } from '../utils/palette';
 
 const recentDates = () =>
   Array.from({ length: 28 }, (_, index) => {
@@ -139,7 +140,7 @@ export function Habits() {
                 onClick={() => addSuggestion(label, color)}
                 className="suggestion"
               >
-                <span className="suggestion-icon" style={{ background: color }}>
+                <span className="suggestion-icon" style={{ background: paletteColor(color) }}>
                   <Icon size={16} />
                 </span>
                 <span>{label}</span>
@@ -163,7 +164,7 @@ export function Habits() {
                 <div>
                   <span
                     className="habit-color"
-                    style={{ background: habit.color }}
+                    style={{ background: paletteColor(habit.color) }}
                     aria-hidden="true"
                   />
                   <h2>{habit.name}</h2>
@@ -202,7 +203,7 @@ export function Habits() {
                 aria-valuemax={100}
                 aria-valuenow={percent}
               >
-                <span style={{ width: `${percent}%`, background: habit.color }} />
+                <span style={{ width: `${percent}%`, background: paletteColor(habit.color) }} />
               </div>
               <div className="habit-days" aria-label={`Recent days for ${habit.name}`}>
                 {dates.map((date) => {
@@ -217,9 +218,9 @@ export function Habits() {
                       title={date}
                       className="habit-day"
                       style={{
-                        borderColor: complete ? habit.color : undefined,
-                        background: complete ? habit.color : undefined,
-                        color: complete ? '#fff' : undefined,
+                        borderColor: complete ? paletteColor(habit.color) : undefined,
+                        background: complete ? paletteColor(habit.color) : undefined,
+                        color: complete ? 'var(--t-on-graphic)' : undefined,
                       }}
                     >
                       {dayNumber}

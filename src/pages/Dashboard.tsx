@@ -9,6 +9,8 @@ import { ActionMenu } from '../components/shared/ActionMenu';
 import { ProgressBar } from '../components/shared/ProgressBar';
 import { DashboardSkeleton } from '../components/shared/Feedback';
 import { DashboardWidget } from '../components/dashboard/DashboardWidget';
+import { TaskForm } from '../components/tasks/TaskForm';
+import { paletteColor } from '../utils/palette';
 import { Page } from '../layouts/AppLayout';
 import { useTracklyStore } from '../stores/useTracklyStore';
 import {
@@ -20,7 +22,6 @@ import {
   Plus,
   Sparkles,
 } from '../components/shared/Icons';
-import { useLocation } from 'wouter';
 
 const activityStreak = (dates: string[]) => {
   const set = new Set(dates);
@@ -37,8 +38,8 @@ export function Dashboard() {
   const quote = quoteOfTheDay();
   const { user, configured } = useAuth();
   const { status } = useCloudSync();
-  const [, navigate] = useLocation();
   const [aiOpen, setAiOpen] = useState(false);
+  const [addOpen, setAddOpen] = useState(false);
   const firstName =
     user?.user_metadata?.full_name?.split(' ')[0] || user?.email?.split('@')[0] || 'there';
   const { tasks, habits, schedule, journalEntries, preferences, toggleHabit } = useTracklyStore();
@@ -122,7 +123,7 @@ export function Dashboard() {
             id: 'add',
             label: 'Add',
             icon: <Plus size={17} />,
-            onSelect: () => navigate('/tasks'),
+            onSelect: () => setAddOpen(true),
           },
         ]}
       />
@@ -168,7 +169,10 @@ export function Dashboard() {
                   {todayEvents.slice(0, 2).map((item) => (
                     <div className="widget-list-row" key={item.id}>
                       <time>{item.start}</time>
-                      <span className="schedule-color" style={{ background: item.color }} />
+                      <span
+                        className="schedule-color"
+                        style={{ background: paletteColor(item.color) }}
+                      />
                       <span>
                         <b>{item.title}</b>
                         <small>
@@ -377,6 +381,7 @@ export function Dashboard() {
           </section>
         </>
       )}
+      {addOpen && <TaskForm onClose={() => setAddOpen(false)} />}
     </Page>
   );
 }

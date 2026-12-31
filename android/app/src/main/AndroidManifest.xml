@@ -28,12 +28,21 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
-            <!-- Supabase OAuth, email confirmation, and password recovery callbacks. -->
+            <!-- Supabase OAuth, email confirmation, and password recovery callbacks.
+                 Keep this contract separate from Google Calendar authorization. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="trackly" android:host="auth" />
+            </intent-filter>
+
+            <!-- Google Calendar returns only a credential-free status. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="trackly" android:host="calendar" android:path="/callback" />
             </intent-filter>
         </activity>
 

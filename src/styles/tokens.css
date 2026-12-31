@@ -1,10 +1,44 @@
 /*
- * Trackly's centralized color contract.
- * Pearl values are recovered from the pre-redesign 7d934b1 theme. Midnight
- * keeps a near-black identity and reserves orange for meaningful accents.
+ * Trackly's centralized color and type contract.
+ *
+ * The legacy aliases are recovered from 7d934b1 so Pearl keeps its original
+ * canvas/paper identity. Midnight uses the same historical near-black family;
+ * white is primary and orange is reserved for accents rather than large fills.
  */
+:root {
+  /* Original Trackly palette aliases (Git 7d934b1). */
+  --ink: #111110;
+  --paper: #fbfbfa;
+  --line: #e8e8e4;
+  --accent: #ff4f00;
+  --dark: #090909;
+  --dark-card: #111111;
+  --dark-line: #292929;
+  --pearl-white: #f8f6f0;
+
+  --t-font: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --t-display: Georgia, 'Times New Roman', serif;
+  --t-on-graphic: #000000;
+  --t-overlay: rgb(0 0 0 / 48%);
+  --t-startup-bg: #000000;
+  --t-startup-surface: #111111;
+  --t-startup-border: #292929;
+  --t-startup-ink: #ffffff;
+  --t-startup-muted: #b1b1b1;
+  --t-startup-accent: #ff5a1f;
+  --t-on-startup-accent: #171717;
+
+  /* Existing graphic colors, centralized for charts, schedules, and habits. */
+  --t-graphic-1: #6366f1;
+  --t-graphic-2: #df7c62;
+  --t-graphic-3: #c59d5f;
+  --t-graphic-4: #7c6ee6;
+  --t-graphic-5: #6b8fc9;
+}
+
 :root,
 html[data-theme='light'] {
+  --t-canvas: #f7f7f5;
   --t-bg: #fbfbfa;
   --t-surface: #ffffff;
   --t-ink: #181817;
@@ -19,97 +53,141 @@ html[data-theme='light'] {
   --t-accent-soft: #fff0e9;
   --t-success: #39765a;
   --t-success-soft: #edf6ef;
-  --t-info: #4c6f9f;
-  --t-warning: #9a6a24;
+  --t-info: #496b99;
+  --t-warning: #91621f;
+  --t-warning-soft: #f5f0e5;
+  --t-info-soft: #eaf0f7;
   --t-danger: #a43f35;
   --t-danger-soft: #f9eeee;
-  --t-startup-bg: #000000;
-  --t-startup-ink: #ffffff;
-  --t-font: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --t-display: Georgia, 'Times New Roman', serif;
+  --t-on-danger: #ffffff;
   color-scheme: light;
 }
 
 html[data-theme='dark'] {
+  --t-canvas: #000000;
   --t-bg: #090909;
-  --t-surface: #171717;
+  --t-surface: #111111;
   --t-ink: #ffffff;
   --t-muted: #b1b1b1;
-  --t-border: #303030;
-  --t-primary: #ff5a1f;
+  --t-border: #292929;
+  --t-primary: #f8f6f0;
   --t-on-primary: #171717;
-  --t-accent: #ff7a45;
+  --t-accent: #ff5a1f;
   --t-on-accent: #171717;
   --t-glow: rgb(255 90 31 / 18%);
-  --t-surface-raised: #202020;
+  --t-surface-raised: #171717;
   --t-accent-soft: #2b1b14;
   --t-success: #8fd3a8;
   --t-success-soft: #182a20;
   --t-info: #9db9e8;
   --t-warning: #e5c68e;
+  --t-warning-soft: #453b29;
+  --t-info-soft: #293b4d;
   --t-danger: #ff9a8d;
   --t-danger-soft: #351f1f;
-  --t-startup-bg: #000000;
-  --t-startup-ink: #ffffff;
+  --t-on-danger: #171717;
   color-scheme: dark;
 }
 
-/* Preserve the other existing theme choices while using the same token names. */
+/* Recover the existing alternate themes without introducing a new palette. */
 html[data-theme='superhero'] {
-  --t-bg: #edf4ff;
-  --t-surface: #ffffff;
-  --t-ink: #17233c;
-  --t-muted: #52647e;
-  --t-border: #c7d7ef;
-  --t-primary: #2457d6;
-  --t-on-primary: #ffffff;
-  --t-accent: #e65b2a;
-  --t-glow: #2457d622;
-  color-scheme: light;
+  --t-canvas: #071b36;
+  --t-bg: #071b36;
+  --t-surface: #0c2b55;
+  --t-ink: #eef7ff;
+  --t-muted: #a8c7e7;
+  --t-border: #276cb1;
+  --t-primary: #209cff;
+  --t-on-primary: #071b36;
+  --t-accent: #ffd429;
+  --t-on-accent: #071b36;
+  --t-glow: #209cff;
+  --t-display: 'Arial Black', Impact, sans-serif;
+  --t-surface-raised: #0c2b55;
+  --t-accent-soft: #102f55;
+  color-scheme: dark;
 }
 html[data-theme='anime'] {
-  --t-bg: #fff5fa;
-  --t-surface: #fffafc;
-  --t-ink: #49354a;
-  --t-muted: #806b80;
-  --t-border: #ead4e2;
-  --t-primary: #9b5c91;
-  --t-on-primary: #ffffff;
-  --t-accent: #d47b9e;
+  --t-canvas: #fff0f5;
+  --t-bg: #fff0f5;
+  --t-surface: #fffaff;
+  --t-ink: #4f3651;
+  --t-muted: #81677f;
+  --t-border: #f2c9da;
+  --t-primary: #d66b9d;
+  --t-on-primary: #321629;
+  --t-accent: #7e71d8;
+  --t-on-accent: #09081e;
+  --t-surface-raised: #fff0f5;
+  --t-accent-soft: #f8e4f0;
   color-scheme: light;
 }
 html[data-theme='galaxy'] {
-  --t-bg: #151329;
-  --t-surface: #211d3b;
-  --t-ink: #f0ebff;
-  --t-muted: #b9afd4;
-  --t-border: #393257;
-  --t-primary: #b9a4ff;
-  --t-on-primary: #211638;
-  --t-accent: #ff9bd2;
-  --t-glow: #b9a4ff55;
+  --t-canvas: #09081e;
+  --t-bg: #09081e;
+  --t-surface: #19163a;
+  --t-ink: #f3efff;
+  --t-muted: #b9b0dc;
+  --t-border: #6358aa;
+  --t-primary: #a179ff;
+  --t-on-primary: #09081e;
+  --t-accent: #4fdcff;
+  --t-on-accent: #09081e;
+  --t-glow: #a179ff55;
+  --t-surface-raised: #211d3b;
+  --t-accent-soft: #29214a;
+  --t-danger: #ff9a8d;
+  --t-danger-soft: #351f1f;
+  --t-on-danger: #171717;
   color-scheme: dark;
 }
 html[data-theme='nature'] {
-  --t-bg: #f0f5ec;
-  --t-surface: #fbfdf8;
-  --t-ink: #263d2c;
-  --t-muted: #607564;
-  --t-border: #cad9c5;
-  --t-primary: #38633f;
+  --t-canvas: #eff6eb;
+  --t-bg: #eff6eb;
+  --t-surface: #fbfff8;
+  --t-ink: #20432b;
+  --t-muted: #52705a;
+  --t-border: #b9d4bf;
+  --t-primary: #2b7242;
   --t-on-primary: #ffffff;
-  --t-accent: #b06b3d;
+  --t-accent: #d58c31;
+  --t-on-accent: #171717;
+  --t-surface-raised: #eff6eb;
+  --t-accent-soft: #f5ead8;
   color-scheme: light;
 }
 html[data-theme='cyberpunk'] {
-  --t-bg: #101418;
-  --t-surface: #182127;
-  --t-ink: #e9fff4;
-  --t-muted: #9db9ae;
-  --t-border: #2d4941;
-  --t-primary: #6fffc1;
-  --t-on-primary: #10251c;
-  --t-accent: #ff70c8;
-  --t-glow: #6fffc144;
+  --t-canvas: #07070d;
+  --t-bg: #07070d;
+  --t-surface: #10101d;
+  --t-ink: #e9ffff;
+  --t-muted: #86a6b4;
+  --t-border: #00d9ff88;
+  --t-primary: #00e8ff;
+  --t-on-primary: #07070d;
+  --t-accent: #ff2dbd;
+  --t-on-accent: #07070d;
+  --t-glow: #00e8ff44;
+  --t-font: monospace;
+  --t-surface-raised: #10101d;
+  --t-accent-soft: #2b1930;
+  --t-danger: #ff9a8d;
+  --t-danger-soft: #351f1f;
+  --t-on-danger: #171717;
   color-scheme: dark;
+}
+
+/* Dark alternate themes share Midnight's readable semantic status colors. */
+html[data-theme='superhero'],
+html[data-theme='galaxy'],
+html[data-theme='cyberpunk'] {
+  --t-success: #8fd3a8;
+  --t-success-soft: #182a20;
+  --t-info: #9db9e8;
+  --t-info-soft: #293b4d;
+  --t-warning: #e5c68e;
+  --t-warning-soft: #453b29;
+  --t-danger: #ff9a8d;
+  --t-danger-soft: #351f1f;
+  --t-on-danger: #171717;
 }

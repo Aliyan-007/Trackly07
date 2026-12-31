@@ -1,0 +1,175 @@
+.google-calendar-panel {
+  display: grid;
+  gap: 14px;
+  margin-bottom: 16px;
+  padding: 20px;
+}
+
+.google-calendar-panel-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+}
+
+.google-calendar-panel-heading > div:first-child {
+  min-width: 0;
+}
+
+.google-calendar-panel h2 {
+  margin: 4px 0 6px;
+  font-family: var(--t-display);
+  font-size: 21px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.google-calendar-panel p {
+  margin: 0;
+  color: var(--t-muted);
+  font-size: 13px;
+}
+
+.google-calendar-panel-actions {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.google-calendar-panel-actions .btn {
+  min-height: 48px;
+  white-space: nowrap;
+}
+
+.google-calendar-security-note {
+  padding-top: 12px;
+  border-top: 1px solid var(--t-border);
+  font-size: 12px !important;
+}
+
+.google-calendar-message {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--t-primary) 7%, var(--t-surface));
+}
+
+.google-calendar-success {
+  color: var(--t-success, var(--t-ink)) !important;
+}
+
+.google-calendar-events {
+  display: grid;
+  gap: 10px;
+  padding-top: 14px;
+  border-top: 1px solid var(--t-border);
+}
+
+.google-calendar-events h3 {
+  margin: 0;
+  font-size: 14px;
+}
+
+.google-calendar-events ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.google-calendar-events li {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--t-border);
+  border-radius: 12px;
+}
+
+.google-calendar-events li > div {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+
+.google-calendar-events b,
+.google-calendar-events time,
+.google-calendar-events small {
+  overflow-wrap: anywhere;
+}
+
+.google-calendar-events time,
+.google-calendar-events small {
+  color: var(--t-muted);
+  font-size: 12px;
+}
+
+.google-calendar-events a {
+  display: inline-flex;
+  min-height: 44px;
+  flex: 0 0 auto;
+  align-items: center;
+  color: var(--t-primary);
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.google-event-destination {
+  display: grid;
+  gap: 6px;
+}
+
+.google-event-destination label {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.google-event-destination select {
+  min-height: 48px;
+}
+
+@media (max-width: 700px) {
+  .google-calendar-panel {
+    padding: 16px;
+  }
+
+  .google-calendar-panel-heading {
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .google-calendar-panel-actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  .google-calendar-panel-actions .btn {
+    flex: 1 1 auto;
+  }
+
+  .google-calendar-events li {
+    align-items: flex-start;
+  }
+}
+
+@media (max-width: 380px) {
+  .google-calendar-panel-actions {
+    flex-direction: column;
+  }
+
+  .google-calendar-panel-actions .btn {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .google-calendar-panel-actions .btn,
+  .google-event-destination select {
+    transition: none;
+  }
+}

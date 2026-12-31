@@ -40,8 +40,8 @@ export function Analytics() {
     ).length,
   }));
   const status = [
-    { name: 'Done', value: done, color: '#54a580' },
-    { name: 'Open', value: open, color: '#df7c62' },
+    { name: 'Done', value: done, color: 'var(--t-graphic-5)' },
+    { name: 'Open', value: open, color: 'var(--t-graphic-2)' },
   ];
   const stats = [
     ['Completed tasks', String(done), 'recorded'],
