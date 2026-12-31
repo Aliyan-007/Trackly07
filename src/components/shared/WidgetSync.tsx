@@ -16,10 +16,7 @@ import {
   publishWidgetSnapshot,
 } from '../../services/widgetBridge';
 import { addDays } from '../../utils/date';
-import {
-  buildWidgetSnapshot,
-  type WidgetCalendarState,
-} from '../../utils/widgetProjection';
+import { buildWidgetSnapshot, type WidgetCalendarState } from '../../utils/widgetProjection';
 
 const disconnectedCalendar: WidgetCalendarState = {
   configured: false,
@@ -43,31 +40,21 @@ export function WidgetSync() {
   const [calendar, setCalendar] = useState<WidgetCalendarState>(disconnectedCalendar);
   const [calendarLoading, setCalendarLoading] = useState(false);
   const [calendarRevision, setCalendarRevision] = useState(0);
-  const previousAuthOwner = useRef<string | null>(null);
+  const previousAuthOwner = useRef<string | null>(ownerId);
 
-  // A confirmed logout or identity change wipes the native projection. During
-  // initial auth restoration we retain the last safe cache for offline display.
+  // Keep a same-owner offline cache, but wipe it on logout or any identity
+  // change—even when the stored owner changed while auth was restoring.
   useEffect(() => {
     if (!native || loading) return;
     const nextOwner = configured && user ? user.id : '';
-    if (previousAuthOwner.current === null) {
-      previousAuthOwner.current = nextOwner;
-      if (!nextOwner) {
-        setCalendarEvents([]);
-        setCalendar(disconnectedCalendar);
-        setCalendarLoading(false);
-        void clearWidgetSnapshot().catch(() => undefined);
-      }
-      return;
-    }
-    if (previousAuthOwner.current !== nextOwner) {
+    if (previousAuthOwner.current !== nextOwner || ownerId !== nextOwner) {
       previousAuthOwner.current = nextOwner;
       setCalendarEvents([]);
       setCalendar(disconnectedCalendar);
       setCalendarLoading(false);
       void clearWidgetSnapshot().catch(() => undefined);
     }
-  }, [native, loading, configured, user]);
+  }, [native, loading, configured, user, ownerId]);
 
   useEffect(() => {
     if (!online) setCalendarLoading(false);

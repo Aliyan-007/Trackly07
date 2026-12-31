@@ -242,13 +242,14 @@ final class NotificationScheduler {
         calendar.set(Calendar.MINUTE, Integer.parseInt(time[1]));
         calendar.set(Calendar.SECOND, 0);
         calendar.set(Calendar.MILLISECOND, 0);
-        calendar.add(Calendar.MINUTE, -(int) lead / 60_000);
+        calendar.add(Calendar.MINUTE, -(int) (lead / 60_000L));
         long eventStart = calendar.getTimeInMillis() + lead;
         long trigger = calendar.getTimeInMillis();
         if (trigger <= now) {
-            if (!reminder.optBoolean("repeat", false)) {
-                return eventStart > now ? now + 1000L : null;
-            }
+            // If the lead elapsed but the event is still ahead, deliver promptly
+            // instead of dropping the reminder or skipping a repeating occurrence.
+            if (eventStart > now) return now + 1000L;
+            if (!reminder.optBoolean("repeat", false)) return null;
             while (calendar.getTimeInMillis() <= now) calendar.add(Calendar.DAY_OF_YEAR, 1);
         }
         return calendar.getTimeInMillis();

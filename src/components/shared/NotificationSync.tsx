@@ -42,30 +42,21 @@ export function NotificationSync() {
   const notifications = useTracklyStore((state) => state.preferences.notifications);
   const [calendarEvents, setCalendarEvents] = useState<GoogleCalendarEvent[]>([]);
   const [calendarRevision, setCalendarRevision] = useState(0);
-  const previousAuthOwner = useRef<string | null>(null);
+  const previousAuthOwner = useRef<string | null>(ownerId);
 
-  // A confirmed logout or identity change removes native delivery immediately.
+  // A confirmed logout or identity change removes native delivery immediately,
+  // including an owner change that happened during auth restoration.
   useEffect(() => {
     if (!native || loading) return;
     const nextOwner = configured && user ? user.id : '';
-    if (previousAuthOwner.current === null) {
-      previousAuthOwner.current = nextOwner;
-      if (!nextOwner) {
-        setCalendarEvents([]);
-        void clearReminderNotifications()
-          .then(announce)
-          .catch(() => undefined);
-      }
-      return;
-    }
-    if (previousAuthOwner.current !== nextOwner) {
+    if (previousAuthOwner.current !== nextOwner || ownerId !== nextOwner) {
       previousAuthOwner.current = nextOwner;
       setCalendarEvents([]);
       void clearReminderNotifications()
         .then(announce)
         .catch(() => undefined);
     }
-  }, [native, loading, configured, user]);
+  }, [native, loading, configured, user, ownerId]);
 
   const shouldFetchCalendar =
     native &&
@@ -151,7 +142,7 @@ export function NotificationSync() {
       ownerId: nextOwner,
       tasks,
       habits,
-      events: [...schedule, ...calendarEvents],
+      events: [...schedule, ...(shouldFetchCalendar ? calendarEvents : [])],
       preferences: notifications,
     });
     let active = true;
@@ -172,6 +163,8 @@ export function NotificationSync() {
     user,
     ownerId,
     cloudStatus,
+    online,
+    shouldFetchCalendar,
     tasks,
     habits,
     schedule,

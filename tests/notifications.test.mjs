@@ -104,6 +104,21 @@ test('reminder projection is owner-scoped, allow-listed, and maps both calendar 
   }
 });
 
+test('malformed calendar entries are ignored without losing valid reminders', () => {
+  const payload = buildReminderPayload({
+    ownerId,
+    tasks: [],
+    habits: [],
+    events: [null, 'bad', 42, { id: 'bad' }, { ...googleEvent, start: 'bad' }, googleEvent],
+    preferences,
+    now,
+  });
+  assert.equal(
+    payload.reminders.some((item) => item.title === 'Private appointment'),
+    true,
+  );
+});
+
 test('disabled projections cannot retain reminders and delivery dates honor projected leads', () => {
   const disabled = buildReminderPayload({
     ownerId,

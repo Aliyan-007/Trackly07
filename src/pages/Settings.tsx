@@ -55,8 +55,17 @@ function Toggle({
 }
 
 export function Settings() {
-  const { preferences, setPreferences, tasks, habits, schedule, notes, journalEntries, reset } =
-    useTracklyStore();
+  const {
+    ownerId,
+    preferences,
+    setPreferences,
+    tasks,
+    habits,
+    schedule,
+    notes,
+    journalEntries,
+    reset,
+  } = useTracklyStore();
   const { user, updateProfile, signOut, configured } = useAuth();
   const { status } = useCloudSync();
   const native = isAndroidPlatform();
@@ -141,6 +150,11 @@ export function Settings() {
           'Android notifications are disabled in system settings. Reminders are not active.',
           true,
         );
+      } else if (!configured || !user) {
+        showNotice(
+          'Android notification permission granted. Sign in to enable owner-scoped reminders.',
+          false,
+        );
       } else {
         showNotice('Android notification permission granted. You can now enable reminders.', false);
       }
@@ -152,6 +166,10 @@ export function Settings() {
   };
 
   const changeNotifications = async (enabled: boolean) => {
+    if (enabled && (!configured || !user || ownerId !== user.id)) {
+      showNotice('Sign in to the current workspace before enabling owner-scoped reminders.', true);
+      return;
+    }
     updateNotifications({ enabled });
     if (!native) return;
     setNotificationBusy(true);
@@ -214,15 +232,17 @@ export function Settings() {
 
   const notificationMessage = !native
     ? 'Android reminders are delivered by the mobile app. This preference is saved for that app.'
-    : !preferences.notifications.enabled
-      ? 'Notifications are off.'
-      : permissionRequired
-        ? 'Android notification permission required. Reminders are not active.'
-        : systemNotificationsDisabled
-          ? 'Android notifications are disabled in system settings. Reminders are not active.'
-          : notificationStatus?.granted
-            ? `Delivery allowed. ${notificationStatus.pending} upcoming reminder${notificationStatus.pending === 1 ? '' : 's'} scheduled.`
-            : 'Notification delivery has not been confirmed yet.';
+    : !configured || !user || ownerId !== user.id
+      ? 'Owner-scoped reminders require a signed-in workspace.'
+      : !preferences.notifications.enabled
+        ? 'Notifications are off.'
+        : permissionRequired
+          ? 'Android notification permission required. Reminders are not active.'
+          : systemNotificationsDisabled
+            ? 'Android notifications are disabled in system settings. Reminders are not active.'
+            : notificationStatus?.granted
+              ? `Delivery allowed. ${notificationStatus.pending} upcoming reminder${notificationStatus.pending === 1 ? '' : 's'} scheduled.`
+              : 'Notification delivery has not been confirmed yet.';
 
   return (
     <Page title="Settings" eyebrow="Make Trackly yours">

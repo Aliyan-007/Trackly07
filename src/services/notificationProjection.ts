@@ -212,14 +212,17 @@ type CalendarProjection = {
   startAt?: number;
 };
 
-const isGoogleEvent = (event: ScheduleItem | GoogleCalendarEvent): event is GoogleCalendarEvent =>
-  'summary' in event && 'start' in event;
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+const isGoogleEvent = (event: unknown): event is GoogleCalendarEvent =>
+  isObject(event) && 'summary' in event && 'start' in event;
 
 function localCalendarProjections(schedule: ScheduleItem[], now: Date): CalendarProjection[] {
   const result: CalendarProjection[] = [];
   const today = localDate(now);
   for (const item of schedule) {
-    if (!item || !cleanId(item.id) || !validTime(item.start)) continue;
+    if (!isObject(item) || !cleanId(item.id) || !validTime(item.start)) continue;
     // Materialize a bounded set of occurrences. This preserves weekday alarms
     // after a reboot without asking native code to understand app recurrences.
     for (let offset = 0; offset < 14; offset += 1) {
@@ -248,8 +251,16 @@ function googleCalendarProjections(events: GoogleCalendarEvent[], now: Date): Ca
   const result: CalendarProjection[] = [];
   const today = localDate(now);
   for (const event of events) {
-    if (!event || event.status === 'cancelled' || !event.start || !cleanId(event.id)) continue;
-    if (event.start.date && !event.start.dateTime) {
+    if (
+      !isObject(event) ||
+      event.status === 'cancelled' ||
+      !isObject(event.start) ||
+      !cleanId(event.id)
+    )
+      continue;
+    const dateTime = event.start.dateTime;
+    if (dateTime !== undefined && typeof dateTime !== 'string') continue;
+    if (event.start.date && !dateTime) {
       const date = event.start.date;
       if (!validDate(date) || date < today) continue;
       result.push({
@@ -262,8 +273,8 @@ function googleCalendarProjections(events: GoogleCalendarEvent[], now: Date): Ca
       });
       continue;
     }
-    if (!event.start.dateTime) continue;
-    const start = new Date(event.start.dateTime);
+    if (!dateTime) continue;
+    const start = new Date(dateTime);
     if (Number.isNaN(start.getTime()) || start.getTime() <= now.getTime()) continue;
     result.push({
       id: cleanId(event.id),
@@ -286,11 +297,11 @@ function eventReminders(
   if (!preferences.enabled || !preferences.categories.calendar || !preferences.calendarReminders)
     return [];
   const local = localCalendarProjections(
-    events.filter((event): event is ScheduleItem => !isGoogleEvent(event)),
+    events.filter((event): event is ScheduleItem => !!event && !isGoogleEvent(event)),
     now,
   );
   const google = googleCalendarProjections(
-    events.filter((event): event is GoogleCalendarEvent => isGoogleEvent(event)),
+    events.filter((event): event is GoogleCalendarEvent => !!event && isGoogleEvent(event)),
     now,
   );
   const seen = new Set<string>();
@@ -419,11 +430,14 @@ export function buildReminderPayload(input: {
       reminders: [],
     };
   }
+  const tasks = Array.isArray(input.tasks) ? input.tasks : [];
+  const habits = Array.isArray(input.habits) ? input.habits : [];
+  const events = Array.isArray(input.events) ? input.events : [];
   const reminders = [
-    ...taskReminders(input.tasks || [], preferences, safeNow),
-    ...habitReminders(input.habits || [], preferences, safeNow),
-    ...eventReminders(input.events || [], preferences, safeNow),
-    ...summaries(input.tasks || [], input.habits || [], preferences, safeNow),
+    ...taskReminders(tasks, preferences, safeNow),
+    ...habitReminders(habits, preferences, safeNow),
+    ...eventReminders(events, preferences, safeNow),
+    ...summaries(tasks, habits, preferences, safeNow),
   ].slice(0, 60);
   const revisionSource = JSON.stringify({
     ownerId,
