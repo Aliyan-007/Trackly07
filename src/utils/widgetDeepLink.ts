@@ -1,5 +1,5 @@
 export type WidgetDeepLinkDestination = {
-  path: '/tasks' | '/tasks/add' | '/habits' | '/timetable';
+  path: '/app' | '/tasks' | '/tasks/add' | '/habits' | '/timetable';
   taskId?: string;
   habitId?: string;
   action?: 'toggle';
@@ -9,7 +9,7 @@ export type WidgetDeepLinkDestination = {
 
 const ID_RE = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,255}$/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-const PATHS = new Set(['/tasks', '/tasks/add', '/habits', '/timetable']);
+const PATHS = new Set(['/app', '/tasks', '/tasks/add', '/habits', '/timetable']);
 
 const validId = (value: string | null): value is string =>
   value !== null && ID_RE.test(value) && !/access_token|refresh_token|secret|password/i.test(value);
@@ -19,9 +19,7 @@ const validDate = (value: string): boolean => {
   const [year, month, day] = value.split('-').map(Number);
   const parsed = new Date(year, month - 1, day, 12);
   return (
-    parsed.getFullYear() === year &&
-    parsed.getMonth() === month - 1 &&
-    parsed.getDate() === day
+    parsed.getFullYear() === year && parsed.getMonth() === month - 1 && parsed.getDate() === day
   );
 };
 
@@ -54,8 +52,14 @@ export function parseWidgetDeepLink(rawUrl: string): WidgetDeepLinkDestination |
   const params = new URLSearchParams(url.searchParams);
   const allowed = (values: string[]) =>
     Array.from(params.keys()).every((key) => values.includes(key));
-  const destination: WidgetDeepLinkDestination = { path: url.pathname as WidgetDeepLinkDestination['path'] };
+  const destination: WidgetDeepLinkDestination = {
+    path: url.pathname as WidgetDeepLinkDestination['path'],
+  };
 
+  if (url.pathname === '/app') {
+    if (entries.length !== 0) return null;
+    return destination;
+  }
   if (url.pathname === '/tasks/add') {
     if (entries.length !== 0) return null;
     return destination;

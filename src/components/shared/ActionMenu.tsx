@@ -87,6 +87,7 @@ export function ActionMenu({
         type="button"
         className="btn btn-primary action-menu-trigger"
         aria-label={label}
+        title={label}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}

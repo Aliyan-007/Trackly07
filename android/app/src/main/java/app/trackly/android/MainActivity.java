@@ -7,12 +7,14 @@ import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.BridgeActivity;
 import app.trackly.android.widgets.TracklyWidgetsPlugin;
+import app.trackly.android.notifications.TracklyNotificationsPlugin;
 
 public class MainActivity extends BridgeActivity {
     @Override
     protected void load() {
         // BridgeActivity calls load() from onCreate; register before its bridge is built.
         registerPlugin(TracklyWidgetsPlugin.class);
+        registerPlugin(TracklyNotificationsPlugin.class);
         super.load();
     }
 

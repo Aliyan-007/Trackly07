@@ -111,7 +111,7 @@ export function Dashboard() {
         hideTrigger
       />
       <ActionMenu
-        label="Dashboard actions"
+        label="Dashboard actions: ask AI or add"
         actions={[
           {
             id: 'ask-ai',

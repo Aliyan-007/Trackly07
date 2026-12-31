@@ -115,7 +115,7 @@ export function Habits() {
             hideTrigger
           />
           <ActionMenu
-            label="Habit actions"
+            label="Habit actions: ask AI or add"
             actions={[
               {
                 id: 'ask-ai',

@@ -16,6 +16,7 @@ import { GoogleCalendarReturn } from './components/shared/GoogleCalendarReturn';
 import { NativeLifecycle } from './components/shared/NativeLifecycle';
 import { WidgetDeepLink } from './components/shared/WidgetDeepLink';
 import { WidgetSync } from './components/shared/WidgetSync';
+import { NotificationSync } from './components/shared/NotificationSync';
 import { ColdStartGate } from './components/shared/ColdStartGate';
 import { RouteTransition } from './components/shared/RouteTransition';
 import { WebAuthCallback } from './components/shared/WebAuthCallback';
@@ -77,7 +78,7 @@ function Theme() {
   useEffect(() => {
     document.documentElement.dataset.theme = theme as AppTheme;
     const styles = getComputedStyle(document.documentElement);
-    const background = styles.getPropertyValue('--t-bg').trim() || '#fbfbfa';
+    const background = styles.getPropertyValue('--t-bg').trim() || '#090909';
     if (!document.documentElement.classList.contains('trackly-booting')) {
       document.querySelector('meta[name="theme-color"]')?.setAttribute('content', background);
     }
@@ -95,6 +96,7 @@ function Routes() {
       <Theme />
       <CloudSync>
         <WidgetSync />
+        <NotificationSync />
         <Suspense fallback={<LoadingState />}>
           <Switch>
             <Route path="/">

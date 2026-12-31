@@ -47,8 +47,35 @@ export interface JournalEntry {
   mood: string;
   date: string;
 }
+export type WidgetSyncPreferences = {
+  enabled: boolean;
+  tasks: boolean;
+  habits: boolean;
+  calendar: boolean;
+};
+
+export type NotificationCategory = 'tasks' | 'habits' | 'calendar' | 'general';
+
+export type NotificationPreferences = {
+  enabled: boolean;
+  categories: Record<NotificationCategory, boolean>;
+  taskReminders: boolean;
+  habitReminders: boolean;
+  calendarReminders: boolean;
+  reminderTime: string;
+  taskLeadMinutes: number;
+  eventLeadMinutes: number;
+  quietHours: { enabled: boolean; start: string; end: string };
+  dailyTaskSummary: boolean;
+  dailyHabitSummary: boolean;
+  dailyGeneralSummary: boolean;
+  hideDetails: boolean;
+};
+
 export interface Preferences {
   theme: 'light' | 'dark' | 'superhero' | 'anime' | 'galaxy' | 'nature' | 'cyberpunk';
   reminders: { classes: boolean; tasks: boolean; habits: boolean; overdue: boolean };
   weekStartsMonday: boolean;
+  widgetSync: WidgetSyncPreferences;
+  notifications: NotificationPreferences;
 }

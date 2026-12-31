@@ -20,13 +20,14 @@
   --t-display: Georgia, 'Times New Roman', serif;
   --t-on-graphic: #000000;
   --t-overlay: rgb(0 0 0 / 48%);
-  --t-startup-bg: #000000;
-  --t-startup-surface: #111111;
-  --t-startup-border: #292929;
-  --t-startup-ink: #ffffff;
-  --t-startup-muted: #b1b1b1;
-  --t-startup-accent: #ff5a1f;
-  --t-on-startup-accent: #171717;
+  /* React startup surfaces follow the active theme, not a second black palette. */
+  --t-startup-bg: var(--t-bg);
+  --t-startup-surface: var(--t-surface);
+  --t-startup-border: var(--t-border);
+  --t-startup-ink: var(--t-ink);
+  --t-startup-muted: var(--t-muted);
+  --t-startup-accent: var(--t-accent);
+  --t-on-startup-accent: var(--t-on-accent);
 
   /* Existing graphic colors, centralized for charts, schedules, and habits. */
   --t-graphic-1: #6366f1;

@@ -435,7 +435,7 @@ export function Timetable() {
             </button>
           </div>
           <ActionMenu
-            label="Calendar actions"
+            label="Calendar actions: ask AI or add"
             actions={[
               {
                 id: 'ask-ai',

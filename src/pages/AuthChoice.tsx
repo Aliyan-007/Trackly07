@@ -3,6 +3,7 @@ import { Link } from 'wouter';
 import { useAuth } from '../contexts/AuthContext';
 import { useGoogleAuth } from '../hooks/useGoogleAuth';
 import { ChevronLeft, ChevronRight } from '../components/shared/Icons';
+import { GoogleButton } from '../components/shared/GoogleButton';
 
 /** The single in-app entry point for email and Google authentication. */
 export function AuthChoice() {
@@ -42,17 +43,11 @@ export function AuthChoice() {
           <Link href="/sign-up" className="btn btn-soft">
             Create an account
           </Link>
-          <button
-            type="button"
-            className="btn btn-google"
-            disabled={!auth.configured || google.busy}
+          <GoogleButton
+            busy={google.busy}
+            disabled={!auth.configured}
             onClick={() => void google.signIn()}
-          >
-            <span className="google-dot" aria-hidden="true">
-              G
-            </span>
-            {google.busy ? 'Opening Google…' : 'Continue with Google'}
-          </button>
+          />
         </div>
 
         {google.error && (

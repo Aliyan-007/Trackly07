@@ -10,8 +10,8 @@
     <style>
       html.trackly-booting,
       html.trackly-booting body {
-        background: #000000 !important;
-        color: #ffffff !important;
+        background: var(--trackly-boot-bg, #090909) !important;
+        color: var(--trackly-boot-ink, #ffffff) !important;
       }
       html.trackly-booting #root {
         min-height: 100dvh;
@@ -19,16 +19,30 @@
     </style>
     <script>
       (() => {
+        const themes = ['light', 'dark', 'superhero', 'anime', 'galaxy', 'nature', 'cyberpunk'];
+        const bootColors = {
+          light: ['#fbfbfa', '#181817'],
+          dark: ['#090909', '#ffffff'],
+          superhero: ['#071b36', '#eef7ff'],
+          anime: ['#fff0f5', '#4f3651'],
+          galaxy: ['#09081e', '#f3efff'],
+          nature: ['#eff6eb', '#20432b'],
+          cyberpunk: ['#07070d', '#e9ffff'],
+        };
+        const applyTheme = (theme) => {
+          const safeTheme = themes.includes(theme) ? theme : 'dark';
+          const colors = bootColors[safeTheme];
+          document.documentElement.dataset.theme = safeTheme;
+          document.documentElement.style.setProperty('--trackly-boot-bg', colors[0]);
+          document.documentElement.style.setProperty('--trackly-boot-ink', colors[1]);
+          document.querySelector('meta[name="theme-color"]')?.setAttribute('content', colors[0]);
+        };
         try {
           const saved = JSON.parse(localStorage.getItem('trackly-workspace') || 'null');
-          const theme = saved?.state?.preferences?.theme;
-          if (
-            ['light', 'dark', 'superhero', 'anime', 'galaxy', 'nature', 'cyberpunk'].includes(theme)
-          ) {
-            document.documentElement.dataset.theme = theme;
-          }
+          applyTheme(saved?.state?.preferences?.theme);
         } catch {
-          // A malformed local preference must not prevent the black startup surface.
+          // A malformed local preference must not prevent the Midnight startup surface.
+          applyTheme('dark');
         }
       })();
     </script>

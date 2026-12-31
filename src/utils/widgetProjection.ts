@@ -1,4 +1,5 @@
-import type { Habit, Preferences, ScheduleItem, Task } from '../types';
+import type { Habit, Preferences, ScheduleItem, Task, WidgetSyncPreferences } from '../types';
+import { normalizeWidgetSyncPreferences } from './preferenceDefaults.ts';
 import type { GoogleCalendarEvent, GoogleCalendarStatus } from '../services/googleCalendar';
 export const WIDGET_CALENDAR_DAYS = 14;
 const MAX_WIDGET_TEXT = 240;
@@ -64,6 +65,8 @@ export type WidgetSnapshot = {
   updatedAt: string;
   theme: Preferences['theme'];
   stale: boolean;
+  syncEnabled: boolean;
+  categories: Pick<WidgetSyncPreferences, 'tasks' | 'habits' | 'calendar'>;
   tasks: WidgetTask[];
   habits: WidgetHabit[];
   events: WidgetCalendarEvent[];
@@ -83,6 +86,7 @@ export type WidgetSnapshotInput = {
   theme?: Preferences['theme'];
   now?: Date;
   stale?: boolean;
+  widgetSync?: Partial<WidgetSyncPreferences>;
 };
 
 const cleanText = (value: unknown, fallback = ''): string => {
@@ -98,7 +102,9 @@ const cleanId = (value: unknown): string => {
 };
 
 const validDate = (value: unknown): value is string =>
-  typeof value === 'string' && DATE_RE.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00`));
+  typeof value === 'string' &&
+  DATE_RE.test(value) &&
+  !Number.isNaN(Date.parse(`${value}T00:00:00`));
 
 const dateLabel = (value: string): string => {
   const date = new Date(`${value}T12:00:00`);
@@ -137,10 +143,17 @@ const timedDate = (date: string, time: string): Date | null => {
 };
 
 const normalize = (value: string): string =>
-  value.toLocaleLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  value
+    .toLocaleLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
 
 const eventKey = (event: WidgetCalendarEvent, startTime: number | null): string => {
-  const when = event.allDay ? event.date : startTime === null ? event.startLabel : String(startTime);
+  const when = event.allDay
+    ? event.date
+    : startTime === null
+      ? event.startLabel
+      : String(startTime);
   return `${normalize(event.title)}|${when}|${normalize(event.location)}`;
 };
 
@@ -285,52 +298,78 @@ export function buildWidgetSnapshot(input: WidgetSnapshotInput): WidgetSnapshot 
   const now = input.now ? new Date(input.now) : new Date();
   const safeNow = Number.isNaN(now.getTime()) ? new Date() : now;
   const today = localDate(safeNow);
-  const calendar: WidgetCalendarState = {
-    configured: input.calendar?.configured === true,
-    connected: input.calendar?.connected === true,
-    authorizationExpired: input.calendar?.authorizationExpired === true,
-    unavailable: input.calendar?.unavailable === true,
+  // Direct projection callers retain the original opt-out-compatible behavior;
+  // the application always passes its saved, explicitly consented preference.
+  const widgetSync = normalizeWidgetSyncPreferences(input.widgetSync ?? { enabled: true });
+  const categories = {
+    tasks: widgetSync.tasks,
+    habits: widgetSync.habits,
+    calendar: widgetSync.calendar,
   };
-  const tasks: WidgetTask[] = input.tasks
-    .filter((task) => task && !task.archived && cleanId(task.id) && validDate(task.due))
-    .map((task) => ({
-      id: cleanId(task.id),
-      title: cleanText(task.title, 'Untitled task'),
-      subject: cleanText(task.subject),
-      due: task.due,
-      priority: task.priority,
-      status: task.status,
-    }))
-    .sort((a, b) => {
-      const aToday = a.due === today ? 0 : a.due < today && a.status !== 'done' ? 1 : 2;
-      const bToday = b.due === today ? 0 : b.due < today && b.status !== 'done' ? 1 : 2;
-      return aToday - bToday || a.due.localeCompare(b.due) || a.title.localeCompare(b.title);
-    })
-    .slice(0, 100);
+  const calendar: WidgetCalendarState =
+    widgetSync.enabled && categories.calendar
+      ? {
+          configured: input.calendar?.configured === true,
+          connected: input.calendar?.connected === true,
+          authorizationExpired: input.calendar?.authorizationExpired === true,
+          unavailable: input.calendar?.unavailable === true,
+        }
+      : { configured: false, connected: false, authorizationExpired: false, unavailable: false };
+  const tasks: WidgetTask[] =
+    widgetSync.enabled && categories.tasks
+      ? input.tasks
+          .filter((task) => task && !task.archived && cleanId(task.id) && validDate(task.due))
+          .map((task) => ({
+            id: cleanId(task.id),
+            title: cleanText(task.title, 'Untitled task'),
+            subject: cleanText(task.subject),
+            due: task.due,
+            priority: task.priority,
+            status: task.status,
+          }))
+          .sort((a, b) => {
+            const aToday = a.due === today ? 0 : a.due < today && a.status !== 'done' ? 1 : 2;
+            const bToday = b.due === today ? 0 : b.due < today && b.status !== 'done' ? 1 : 2;
+            return aToday - bToday || a.due.localeCompare(b.due) || a.title.localeCompare(b.title);
+          })
+          .slice(0, 100)
+      : [];
   const nearbyDates = new Set<string>();
   for (let offset = -1; offset <= 1; offset++) nearbyDates.add(localDate(addDays(safeNow, offset)));
-  const habits: WidgetHabit[] = input.habits
-    .filter((habit) => habit && cleanId(habit.id))
-    .map((habit) => ({
-      id: cleanId(habit.id),
-      name: cleanText(habit.name, 'Untitled habit'),
-      completedDates: Array.from(
-        new Set((Array.isArray(habit.completed) ? habit.completed : []).filter(validDate)),
-      )
-        .filter((date) => nearbyDates.has(date))
-        .sort(),
-    }))
-    .slice(0, 100);
-  const local = makeLocalEvents(input.schedule || [], safeNow, today);
-  const google = calendar.connected && !calendar.authorizationExpired
-    ? makeGoogleEvents(input.googleEvents || [], safeNow, today)
-    : [];
+  const habits: WidgetHabit[] =
+    widgetSync.enabled && categories.habits
+      ? input.habits
+          .filter((habit) => habit && cleanId(habit.id))
+          .map((habit) => ({
+            id: cleanId(habit.id),
+            name: cleanText(habit.name, 'Untitled habit'),
+            completedDates: Array.from(
+              new Set((Array.isArray(habit.completed) ? habit.completed : []).filter(validDate)),
+            )
+              .filter((date) => nearbyDates.has(date))
+              .sort(),
+          }))
+          .slice(0, 100)
+      : [];
+  const local =
+    widgetSync.enabled && categories.calendar
+      ? makeLocalEvents(input.schedule || [], safeNow, today)
+      : [];
+  const google =
+    widgetSync.enabled &&
+    categories.calendar &&
+    calendar.connected &&
+    !calendar.authorizationExpired
+      ? makeGoogleEvents(input.googleEvents || [], safeNow, today)
+      : [];
   return {
-    ownerId: cleanId(input.ownerId),
+    ownerId: widgetSync.enabled ? cleanId(input.ownerId) : '',
     date: today,
     updatedAt: safeNow.toISOString(),
-    theme: input.theme || 'light',
+    theme: input.theme || 'dark',
     stale: input.stale === true,
+    syncEnabled: widgetSync.enabled,
+    categories,
     tasks,
     habits,
     events: mergeWidgetEvents(local, google),
@@ -338,7 +377,7 @@ export function buildWidgetSnapshot(input: WidgetSnapshotInput): WidgetSnapshot 
   };
 }
 
-export function emptyWidgetSnapshot(theme: Preferences['theme'] = 'light'): WidgetSnapshot {
+export function emptyWidgetSnapshot(theme: Preferences['theme'] = 'dark'): WidgetSnapshot {
   return buildWidgetSnapshot({
     ownerId: '',
     tasks: [],
@@ -346,5 +385,6 @@ export function emptyWidgetSnapshot(theme: Preferences['theme'] = 'light'): Widg
     schedule: [],
     theme,
     stale: true,
+    widgetSync: { enabled: false, tasks: false, habits: false, calendar: false },
   });
 }

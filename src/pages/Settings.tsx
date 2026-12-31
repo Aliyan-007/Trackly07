@@ -1,5 +1,6 @@
 import { themes, type AppTheme } from '../themes/themeConfig';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { Link } from 'wouter';
 import { Page } from '../layouts/AppLayout';
 import { useTracklyStore } from '../stores/useTracklyStore';
 import { useAuth } from '../contexts/AuthContext';
@@ -9,6 +10,21 @@ import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { ProfileSkeleton } from '../components/shared/Feedback';
 import { Download, LogOut } from '../components/shared/Icons';
 import { downloadBlob } from '../services/download';
+import { isAndroidPlatform } from '../services/platform';
+import { clearWidgetSnapshot } from '../services/widgetBridge';
+import {
+  NOTIFICATION_STATUS_EVENT,
+  clearReminderNotifications,
+  getNotificationStatus,
+  requestNotificationPermission,
+  type NativeNotificationResult,
+} from '../services/notificationBridge';
+import {
+  normalizeNotificationPreferences,
+  normalizeWidgetSyncPreferences,
+  type NotificationPreferencesInput,
+} from '../utils/preferenceDefaults';
+import type { WidgetSyncPreferences } from '../types';
 
 const reminderLabels: Record<string, string> = {
   classes: 'Classes',
@@ -17,11 +33,33 @@ const reminderLabels: Record<string, string> = {
   overdue: 'Overdue tasks',
 };
 
+function Toggle({
+  label,
+  checked,
+  onChange,
+}: {
+  label: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+}) {
+  return (
+    <label className="checkbox-label reminder-row">
+      <span>{label}</span>
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={(event) => onChange(event.target.checked)}
+      />
+    </label>
+  );
+}
+
 export function Settings() {
   const { preferences, setPreferences, tasks, habits, schedule, notes, journalEntries, reset } =
     useTracklyStore();
   const { user, updateProfile, signOut, configured } = useAuth();
   const { status } = useCloudSync();
+  const native = isAndroidPlatform();
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(
     user?.user_metadata?.full_name || user?.email?.split('@')[0] || '',
@@ -31,10 +69,118 @@ export function Settings() {
   const [exporting, setExporting] = useState(false);
   const [saving, setSaving] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [notificationStatus, setNotificationStatus] = useState<NativeNotificationResult | null>(
+    null,
+  );
+  const [notificationBusy, setNotificationBusy] = useState(false);
 
   const showNotice = (value: string, error = false) => {
     setNotice(value);
     setNoticeError(error);
+  };
+
+  const updateNotifications = (patch: NotificationPreferencesInput) => {
+    const current = preferences.notifications;
+    setPreferences({
+      notifications: normalizeNotificationPreferences({
+        ...current,
+        ...patch,
+        categories: { ...current.categories, ...patch.categories },
+        quietHours: { ...current.quietHours, ...patch.quietHours },
+      }),
+    });
+  };
+
+  const updateWidgetSync = (patch: Partial<WidgetSyncPreferences>) => {
+    setPreferences({
+      widgetSync: normalizeWidgetSyncPreferences({ ...preferences.widgetSync, ...patch }),
+    });
+  };
+
+  useEffect(() => {
+    if (!native) return;
+    let active = true;
+    const refresh = () => {
+      void getNotificationStatus()
+        .then((result) => {
+          if (active) setNotificationStatus(result);
+        })
+        .catch(() => undefined);
+    };
+    refresh();
+    const listener = (event: Event) => {
+      const result = (event as CustomEvent<NativeNotificationResult>).detail;
+      if (active && result) setNotificationStatus(result);
+    };
+    window.addEventListener(NOTIFICATION_STATUS_EVENT, listener);
+    return () => {
+      active = false;
+      window.removeEventListener(NOTIFICATION_STATUS_EVENT, listener);
+    };
+  }, [native, preferences.notifications.enabled]);
+
+  const permissionRequired =
+    notificationStatus?.requiresPermission === true ||
+    notificationStatus?.reason === 'permission-required';
+  const systemNotificationsDisabled = notificationStatus?.notificationsEnabled === false;
+
+  const allowNotifications = async () => {
+    if (!native || notificationBusy) return;
+    setNotificationBusy(true);
+    showNotice('');
+    try {
+      const result = await requestNotificationPermission();
+      setNotificationStatus(result);
+      if (result?.requiresPermission) {
+        showNotice(
+          'Android notification permission required. Reminders are not active until permission is granted.',
+          true,
+        );
+      } else if (result?.notificationsEnabled === false) {
+        showNotice(
+          'Android notifications are disabled in system settings. Reminders are not active.',
+          true,
+        );
+      } else {
+        showNotice('Android notification permission granted. You can now enable reminders.', false);
+      }
+    } catch {
+      showNotice('Android notification permission could not be checked. Please try again.', true);
+    } finally {
+      setNotificationBusy(false);
+    }
+  };
+
+  const changeNotifications = async (enabled: boolean) => {
+    updateNotifications({ enabled });
+    if (!native) return;
+    setNotificationBusy(true);
+    try {
+      const result = enabled
+        ? await requestNotificationPermission()
+        : await clearReminderNotifications();
+      setNotificationStatus(result);
+      if (!enabled) showNotice('Android notifications turned off and alarms cancelled.', false);
+      else if (result?.requiresPermission) {
+        showNotice(
+          'Android notification permission required. Reminders are not active until permission is granted.',
+          true,
+        );
+      } else if (result?.notificationsEnabled === false) {
+        showNotice('Android notifications are disabled in system settings.', true);
+      } else {
+        showNotice('Notifications enabled. Choose the categories you want.', false);
+      }
+    } catch {
+      showNotice('The notification setting could not be applied. Please try again.', true);
+    } finally {
+      setNotificationBusy(false);
+    }
+  };
+
+  const changeWidgetSync = (enabled: boolean) => {
+    updateWidgetSync({ enabled });
+    if (!enabled) void clearWidgetSnapshot().catch(() => undefined);
   };
 
   const exportData = async () => {
@@ -65,6 +211,18 @@ export function Settings() {
     }
     setSaving(false);
   };
+
+  const notificationMessage = !native
+    ? 'Android reminders are delivered by the mobile app. This preference is saved for that app.'
+    : !preferences.notifications.enabled
+      ? 'Notifications are off.'
+      : permissionRequired
+        ? 'Android notification permission required. Reminders are not active.'
+        : systemNotificationsDisabled
+          ? 'Android notifications are disabled in system settings. Reminders are not active.'
+          : notificationStatus?.granted
+            ? `Delivery allowed. ${notificationStatus.pending} upcoming reminder${notificationStatus.pending === 1 ? '' : 's'} scheduled.`
+            : 'Notification delivery has not been confirmed yet.';
 
   return (
     <Page title="Settings" eyebrow="Make Trackly yours">
@@ -108,35 +266,233 @@ export function Settings() {
           </section>
 
           <section className="card settings-section">
-            <h2>Calendar</h2>
-            <p className="muted">Choose how weeks are displayed in your timetable.</p>
-            <label className="checkbox-label reminder-row">
-              <span>Week starts on Monday</span>
-              <input
-                type="checkbox"
-                checked={preferences.weekStartsMonday}
-                onChange={(event) => setPreferences({ weekStartsMonday: event.target.checked })}
-              />
-            </label>
+            <h2>Home screen widgets</h2>
+            <p className="muted">
+              Opt in to share only your tasks, habits, and upcoming events with Android widgets.
+              Google Calendar authorization is separate and remains in Timetable.
+            </p>
+            <Toggle
+              label="Share with Android widgets"
+              checked={preferences.widgetSync.enabled}
+              onChange={changeWidgetSync}
+            />
+            {preferences.widgetSync.enabled && (
+              <div className="reminder-list">
+                <Toggle
+                  label="Tasks"
+                  checked={preferences.widgetSync.tasks}
+                  onChange={(checked) => updateWidgetSync({ tasks: checked })}
+                />
+                <Toggle
+                  label="Habits"
+                  checked={preferences.widgetSync.habits}
+                  onChange={(checked) => updateWidgetSync({ habits: checked })}
+                />
+                <Toggle
+                  label="Calendar"
+                  checked={preferences.widgetSync.calendar}
+                  onChange={(checked) => updateWidgetSync({ calendar: checked })}
+                />
+              </div>
+            )}
           </section>
 
           <section className="card settings-section">
-            <h2>Gentle reminders</h2>
-            <p className="muted">Choose which reminders you want to keep.</p>
-            <div className="reminder-list">
-              {Object.entries(preferences.reminders).map(([key, value]) => (
-                <label className="checkbox-label reminder-row" key={key}>
-                  <span>{reminderLabels[key] || key}</span>
+            <h2>Android notifications</h2>
+            <p className="muted">
+              Reminders are opt-in and use inexact Android alarms. Notification categories, Google
+              Calendar authorization, widget sharing, and Android permission are independent.
+            </p>
+            <Toggle
+              label="Enable reminders"
+              checked={preferences.notifications.enabled}
+              onChange={(checked) => void changeNotifications(checked)}
+            />
+            <fieldset className="settings-fieldset" disabled={!preferences.notifications.enabled}>
+              <div className="reminder-list">
+                <Toggle
+                  label="Task categories"
+                  checked={preferences.notifications.categories.tasks}
+                  onChange={(checked) => updateNotifications({ categories: { tasks: checked } })}
+                />
+                <Toggle
+                  label="Habit categories"
+                  checked={preferences.notifications.categories.habits}
+                  onChange={(checked) => updateNotifications({ categories: { habits: checked } })}
+                />
+                <Toggle
+                  label="Calendar categories"
+                  checked={preferences.notifications.categories.calendar}
+                  onChange={(checked) => updateNotifications({ categories: { calendar: checked } })}
+                />
+                <Toggle
+                  label="Summary categories"
+                  checked={preferences.notifications.categories.general}
+                  onChange={(checked) => updateNotifications({ categories: { general: checked } })}
+                />
+                <Toggle
+                  label="Task due reminders"
+                  checked={preferences.notifications.taskReminders}
+                  onChange={(checked) => updateNotifications({ taskReminders: checked })}
+                />
+                <Toggle
+                  label="Habit check-ins"
+                  checked={preferences.notifications.habitReminders}
+                  onChange={(checked) => updateNotifications({ habitReminders: checked })}
+                />
+                <Toggle
+                  label="Calendar reminders"
+                  checked={preferences.notifications.calendarReminders}
+                  onChange={(checked) => updateNotifications({ calendarReminders: checked })}
+                />
+              </div>
+              <div className="settings-form-grid">
+                <label htmlFor="reminder-time">
+                  Daily reminder time
                   <input
-                    type="checkbox"
-                    checked={value}
+                    id="reminder-time"
+                    className="input"
+                    type="time"
+                    value={preferences.notifications.reminderTime}
+                    onChange={(event) => updateNotifications({ reminderTime: event.target.value })}
+                  />
+                </label>
+                <label htmlFor="task-lead">
+                  Task lead time (minutes)
+                  <input
+                    id="task-lead"
+                    className="input"
+                    type="number"
+                    min="0"
+                    max="10080"
+                    value={preferences.notifications.taskLeadMinutes}
                     onChange={(event) =>
-                      setPreferences({
-                        reminders: { ...preferences.reminders, [key]: event.target.checked },
-                      })
+                      updateNotifications({ taskLeadMinutes: Number(event.target.value) })
                     }
                   />
                 </label>
+                <label htmlFor="event-lead">
+                  Event lead time (minutes)
+                  <input
+                    id="event-lead"
+                    className="input"
+                    type="number"
+                    min="0"
+                    max="10080"
+                    value={preferences.notifications.eventLeadMinutes}
+                    onChange={(event) =>
+                      updateNotifications({ eventLeadMinutes: Number(event.target.value) })
+                    }
+                  />
+                </label>
+              </div>
+              <Toggle
+                label="Quiet hours"
+                checked={preferences.notifications.quietHours.enabled}
+                onChange={(checked) => updateNotifications({ quietHours: { enabled: checked } })}
+              />
+              {preferences.notifications.quietHours.enabled && (
+                <div className="settings-form-grid">
+                  <label htmlFor="quiet-start">
+                    Quiet hours start
+                    <input
+                      id="quiet-start"
+                      className="input"
+                      type="time"
+                      value={preferences.notifications.quietHours.start}
+                      onChange={(event) =>
+                        updateNotifications({ quietHours: { start: event.target.value } })
+                      }
+                    />
+                  </label>
+                  <label htmlFor="quiet-end">
+                    Quiet hours end
+                    <input
+                      id="quiet-end"
+                      className="input"
+                      type="time"
+                      value={preferences.notifications.quietHours.end}
+                      onChange={(event) =>
+                        updateNotifications({ quietHours: { end: event.target.value } })
+                      }
+                    />
+                  </label>
+                </div>
+              )}
+              <div className="reminder-list">
+                <Toggle
+                  label="Daily task summary"
+                  checked={preferences.notifications.dailyTaskSummary}
+                  onChange={(checked) => updateNotifications({ dailyTaskSummary: checked })}
+                />
+                <Toggle
+                  label="Daily habit summary"
+                  checked={preferences.notifications.dailyHabitSummary}
+                  onChange={(checked) => updateNotifications({ dailyHabitSummary: checked })}
+                />
+                <Toggle
+                  label="Daily general summary"
+                  checked={preferences.notifications.dailyGeneralSummary}
+                  onChange={(checked) => updateNotifications({ dailyGeneralSummary: checked })}
+                />
+                <Toggle
+                  label="Hide reminder details on the lock screen"
+                  checked={preferences.notifications.hideDetails}
+                  onChange={(checked) => updateNotifications({ hideDetails: checked })}
+                />
+              </div>
+            </fieldset>
+            <p className="form-status" role="status">
+              {notificationMessage}
+            </p>
+            {native && (
+              <button
+                type="button"
+                className="btn btn-soft"
+                disabled={notificationBusy}
+                onClick={() => void allowNotifications()}
+              >
+                {notificationBusy ? 'Checking permission…' : 'Allow Android notifications'}
+              </button>
+            )}
+          </section>
+
+          <section className="card settings-section">
+            <h2>Google Calendar</h2>
+            <p className="muted">
+              Connect or disconnect Google Calendar separately in Timetable. Notification and widget
+              preferences never change that authorization.
+            </p>
+            <Link href="/timetable" className="btn btn-soft">
+              Manage Google Calendar
+            </Link>
+          </section>
+
+          <section className="card settings-section">
+            <h2>Calendar</h2>
+            <p className="muted">Choose how weeks are displayed in your timetable.</p>
+            <Toggle
+              label="Week starts on Monday"
+              checked={preferences.weekStartsMonday}
+              onChange={(checked) => setPreferences({ weekStartsMonday: checked })}
+            />
+          </section>
+
+          <section className="card settings-section">
+            <h2>In-app reminder preferences</h2>
+            <p className="muted">These preferences do not enable Android notifications.</p>
+            <div className="reminder-list">
+              {Object.entries(preferences.reminders).map(([key, value]) => (
+                <Toggle
+                  key={key}
+                  label={reminderLabels[key] || key}
+                  checked={value}
+                  onChange={(checked) =>
+                    setPreferences({
+                      reminders: { ...preferences.reminders, [key]: checked },
+                    })
+                  }
+                />
               ))}
             </div>
           </section>

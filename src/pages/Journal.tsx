@@ -97,7 +97,7 @@ export function Journal() {
             hideTrigger
           />
           <ActionMenu
-            label="Journal actions"
+            label="Journal actions: ask AI or add"
             actions={[
               {
                 id: 'ask-ai',

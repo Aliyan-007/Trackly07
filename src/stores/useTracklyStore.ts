@@ -2,6 +2,14 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { Habit, JournalEntry, Note, Preferences, ScheduleItem, Task } from '../types';
 import { localDate } from '../utils/date';
+import {
+  DEFAULT_THEME,
+  defaultNotificationPreferences,
+  defaultWidgetSyncPreferences,
+  normalizeNotificationPreferences,
+  normalizeTheme,
+  normalizeWidgetSyncPreferences,
+} from '../utils/preferenceDefaults';
 
 const today = () => localDate();
 const d = (n: number) => {
@@ -24,14 +32,19 @@ export const isApplyingRemoteHydration = () => applyingRemoteHydration;
 const legacyNotes = readLegacyList<Note>('trackly-notes');
 const legacyJournalEntries = readLegacyList<JournalEntry>('trackly-journal');
 const defaultPreferences: Preferences = {
-  theme: 'light',
+  theme: DEFAULT_THEME,
   reminders: { classes: true, tasks: true, habits: false, overdue: true },
   weekStartsMonday: true,
+  widgetSync: defaultWidgetSyncPreferences,
+  notifications: defaultNotificationPreferences,
 };
 const normalizePreferences = (value?: Partial<Preferences>): Preferences => ({
   ...defaultPreferences,
   ...value,
+  theme: normalizeTheme(value?.theme),
   reminders: { ...defaultPreferences.reminders, ...(value?.reminders || {}) },
+  widgetSync: normalizeWidgetSyncPreferences(value?.widgetSync),
+  notifications: normalizeNotificationPreferences(value?.notifications),
 });
 
 const createSeedTasks = (): Task[] => [
@@ -266,7 +279,30 @@ export const useTracklyStore = create<State>()(
         })),
       deleteSchedule: (id) =>
         set((s) => ({ schedule: s.schedule.filter((item) => item.id !== id) })),
-      setPreferences: (p) => set((s) => ({ preferences: { ...s.preferences, ...p } })),
+      setPreferences: (p) =>
+        set((s) => ({
+          preferences: normalizePreferences({
+            ...s.preferences,
+            ...p,
+            reminders: { ...s.preferences.reminders, ...(p.reminders || {}) },
+            widgetSync: normalizeWidgetSyncPreferences({
+              ...s.preferences.widgetSync,
+              ...(p.widgetSync || {}),
+            }),
+            notifications: normalizeNotificationPreferences({
+              ...s.preferences.notifications,
+              ...(p.notifications || {}),
+              categories: {
+                ...s.preferences.notifications.categories,
+                ...(p.notifications?.categories || {}),
+              },
+              quietHours: {
+                ...s.preferences.notifications.quietHours,
+                ...(p.notifications?.quietHours || {}),
+              },
+            }),
+          }),
+        })),
       reset: () =>
         set({
           tasks: createSeedTasks(),
@@ -283,7 +319,30 @@ export const useTracklyStore = create<State>()(
             ...(Array.isArray(data.schedule) ? { schedule: data.schedule } : {}),
             ...(Array.isArray(data.notes) ? { notes: data.notes } : {}),
             ...(Array.isArray(data.journalEntries) ? { journalEntries: data.journalEntries } : {}),
-            preferences: normalizePreferences(data.preferences || current.preferences),
+            preferences: normalizePreferences({
+              ...current.preferences,
+              ...(data.preferences || {}),
+              reminders: {
+                ...current.preferences.reminders,
+                ...(data.preferences?.reminders || {}),
+              },
+              widgetSync: {
+                ...current.preferences.widgetSync,
+                ...(data.preferences?.widgetSync || {}),
+              },
+              notifications: {
+                ...current.preferences.notifications,
+                ...(data.preferences?.notifications || {}),
+                categories: {
+                  ...current.preferences.notifications.categories,
+                  ...(data.preferences?.notifications?.categories || {}),
+                },
+                quietHours: {
+                  ...current.preferences.notifications.quietHours,
+                  ...(data.preferences?.notifications?.quietHours || {}),
+                },
+              },
+            }),
           }));
         } finally {
           applyingRemoteHydration = false;

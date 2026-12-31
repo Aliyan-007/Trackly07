@@ -23,7 +23,13 @@ final class WidgetProjection {
     private WidgetProjection() {}
 
     static JSONObject sanitize(String raw, String ownerId, boolean stale) throws JSONException {
+        if (raw == null || raw.length() == 0 || raw.length() > 512 * 1024 || ownerId == null) {
+            throw new JSONException("invalid projection");
+        }
         JSONObject source = new JSONObject(raw);
+        if (!ownerId.equals(source.optString("ownerId", "")) || !validOwner(ownerId)) {
+            throw new JSONException("owner mismatch");
+        }
         JSONObject out = new JSONObject();
         out.put("ownerId", ownerId);
         out.put("date", validDate(source.optString("date", "")) ? source.optString("date") : today());
@@ -213,6 +219,10 @@ final class WidgetProjection {
         if (lower.contains("access_token") || lower.contains("refresh_token")
                 || lower.contains("secret") || lower.contains("password")) return "";
         return clean;
+    }
+
+    private static boolean validOwner(String value) {
+        return value != null && value.matches("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}");
     }
 
     private static boolean validTheme(String value) {

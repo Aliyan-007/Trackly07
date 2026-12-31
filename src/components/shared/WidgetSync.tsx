@@ -38,6 +38,7 @@ export function WidgetSync() {
   const habits = useTracklyStore((state) => state.habits);
   const schedule = useTracklyStore((state) => state.schedule);
   const theme = useTracklyStore((state) => state.preferences.theme);
+  const widgetSync = useTracklyStore((state) => state.preferences.widgetSync);
   const [calendarEvents, setCalendarEvents] = useState<GoogleCalendarEvent[]>([]);
   const [calendar, setCalendar] = useState<WidgetCalendarState>(disconnectedCalendar);
   const [calendarLoading, setCalendarLoading] = useState(false);
@@ -83,8 +84,11 @@ export function WidgetSync() {
       ownerId !== user.id ||
       cloudStatus === 'idle' ||
       cloudStatus === 'loading' ||
-      !online
+      !online ||
+      !widgetSync.enabled ||
+      !widgetSync.calendar
     ) {
+      if (!widgetSync.enabled || !widgetSync.calendar) setCalendarEvents([]);
       return;
     }
     let active = true;
@@ -146,6 +150,8 @@ export function WidgetSync() {
     online,
     calendarRevision,
     schedule,
+    widgetSync.enabled,
+    widgetSync.calendar,
   ]);
 
   // Publish only real, owner-matched workspace data. Seed/demo rows are never
@@ -153,6 +159,10 @@ export function WidgetSync() {
   useEffect(() => {
     if (!native || loading || !configured || !user || ownerId !== user.id) return;
     if (cloudStatus === 'idle' || cloudStatus === 'loading') return;
+    if (!widgetSync.enabled) {
+      void clearWidgetSnapshot().catch(() => undefined);
+      return;
+    }
     const snapshot = buildWidgetSnapshot({
       ownerId: user.id,
       tasks,
@@ -162,6 +172,7 @@ export function WidgetSync() {
       calendar,
       theme,
       stale: !online || cloudStatus === 'error' || calendar.unavailable || calendarLoading,
+      widgetSync,
     });
     let active = true;
     const timer = window.setTimeout(() => {
@@ -186,6 +197,10 @@ export function WidgetSync() {
     calendarEvents,
     calendar,
     calendarLoading,
+    widgetSync.enabled,
+    widgetSync.tasks,
+    widgetSync.habits,
+    widgetSync.calendar,
   ]);
 
   // Native task/habit writes notify only the owner id. Refresh the existing

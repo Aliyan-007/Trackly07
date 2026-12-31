@@ -7,6 +7,7 @@ import { PasswordInput } from '../components/shared/PasswordInput';
 import { ChevronLeft } from '../components/shared/Icons';
 import { useGoogleAuth } from '../hooks/useGoogleAuth';
 import { consumeAuthCallbackError } from '../utils/authCallbackError';
+import { GoogleButton } from '../components/shared/GoogleButton';
 
 const withTimeout = <T,>(promise: Promise<T>, ms = 15000) =>
   Promise.race([
@@ -105,17 +106,11 @@ export function AuthPage({ mode }: { mode: 'sign-in' | 'sign-up' }) {
               : 'Sign in and pick up exactly where you left off.'}
           </p>
         </div>
-        <button
-          className="btn btn-google"
-          type="button"
-          disabled={!auth.configured || busy !== null || googleAuth.busy}
+        <GoogleButton
+          busy={googleAuth.busy}
+          disabled={!auth.configured || busy !== null}
           onClick={() => void googleAuth.signIn()}
-        >
-          <span className="google-dot" aria-hidden="true">
-            G
-          </span>
-          {googleAuth.busy ? 'Opening Google…' : 'Continue with Google'}
-        </button>
+        />
         {googleAuth.error && (
           <p className="form-message" data-tone="error" role="alert">
             {googleAuth.error}

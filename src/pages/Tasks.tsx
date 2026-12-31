@@ -80,7 +80,7 @@ export function Tasks() {
             hideTrigger
           />
           <ActionMenu
-            label="Task actions"
+            label="Task actions: ask AI or add"
             actions={[
               {
                 id: 'ask-ai',

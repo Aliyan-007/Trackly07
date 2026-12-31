@@ -60,7 +60,7 @@ export function Notes() {
             hideTrigger
           />
           <ActionMenu
-            label="Note actions"
+            label="Note actions: ask AI or add"
             actions={[
               {
                 id: 'ask-ai',
