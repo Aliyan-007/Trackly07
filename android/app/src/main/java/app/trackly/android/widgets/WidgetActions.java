@@ -1,5 +1,6 @@
 package app.trackly.android.widgets;
 
+import android.content.BroadcastReceiver.PendingResult;
 import android.content.Context;
 import android.content.Intent;
 import android.net.ConnectivityManager;
