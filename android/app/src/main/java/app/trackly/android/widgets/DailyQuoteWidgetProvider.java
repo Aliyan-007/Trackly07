@@ -13,7 +13,7 @@ public final class DailyQuoteWidgetProvider extends BaseWidgetProvider {
     @Override
     public void onReceive(Context context, Intent intent) {
         if (intent != null && DailyQuoteScheduler.ACTION_REFRESH.equals(intent.getAction())) {
-            DailyQuoteScheduler.refresh(context.getApplicationContext());
+            DailyQuoteScheduler.manualRefresh(context.getApplicationContext());
             return;
         }
         super.onReceive(context, intent);

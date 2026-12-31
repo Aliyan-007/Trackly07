@@ -7,7 +7,7 @@ import {
   GOOGLE_CALENDAR_CALLBACK_EVENT,
   GOOGLE_CALENDAR_CONNECTION_EVENT,
   getGoogleCalendarStatus,
-  googleCalendarErrorMessage,
+  isGoogleCalendarAuthorizationFailure,
   listGoogleCalendarEvents,
   type GoogleCalendarEvent,
   type GoogleCalendarConnection,
@@ -152,13 +152,7 @@ export function WidgetSync() {
         setCalendar(nextCalendar);
       } catch (cause) {
         if (!active) return;
-        const message = googleCalendarErrorMessage(cause).toLowerCase();
-        const expired =
-          message.includes('reauth') ||
-          message.includes('reconnect') ||
-          message.includes('expired') ||
-          message.includes('invalid token') ||
-          message.includes('sign in again');
+        const expired = isGoogleCalendarAuthorizationFailure(cause);
         setCalendar((current) => ({
           ...current,
           connected: expired ? false : current.connected,

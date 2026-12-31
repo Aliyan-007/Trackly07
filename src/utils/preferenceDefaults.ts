@@ -24,8 +24,8 @@ export const defaultWidgetSyncPreferences: WidgetSyncPreferences = {
   tasks: true,
   habits: true,
   calendar: true,
-  // The quote is public and account-independent, but its updates still follow
-  // the explicit Home Screen Widgets consent switch.
+  // Public quote content has its own category switch and never requires
+  // private workspace sharing, sign-in, or notification permission.
   dailyQuote: true,
 };
 

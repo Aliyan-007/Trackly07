@@ -58,7 +58,7 @@ export function announceGoogleCalendarConnection(
   );
 }
 
-function isAuthorizationFailure(cause: unknown): boolean {
+export function isGoogleCalendarAuthorizationFailure(cause: unknown): boolean {
   const message = errorMessage(cause).toLowerCase();
   return (
     message.includes('reauth') ||
@@ -151,7 +151,9 @@ export async function listGoogleCalendarEvents(
     });
     return Array.isArray(result.events) ? result.events : [];
   } catch (cause) {
-    if (isAuthorizationFailure(cause)) announceGoogleCalendarConnection(false, 'revoked');
+    if (isGoogleCalendarAuthorizationFailure(cause)) {
+      announceGoogleCalendarConnection(false, 'revoked');
+    }
     throw cause;
   }
 }
@@ -167,7 +169,9 @@ export async function createGoogleCalendarEvent(
     if (!result.event) throw new Error('Google Calendar did not return the created event.');
     return result.event;
   } catch (cause) {
-    if (isAuthorizationFailure(cause)) announceGoogleCalendarConnection(false, 'expired');
+    if (isGoogleCalendarAuthorizationFailure(cause)) {
+      announceGoogleCalendarConnection(false, 'expired');
+    }
     throw cause;
   }
 }

@@ -148,6 +148,12 @@ test('five native providers and quote scheduling are declared without exact alar
   const scheduler = read('android/app/src/main/java/app/trackly/android/widgets/DailyQuoteScheduler.java');
   assert.match(scheduler, /setWindow/);
   assert.doesNotMatch(scheduler, /setExact|SCHEDULE_EXACT_ALARM/);
+  const provider = read('android/app/src/main/java/app/trackly/android/widgets/DailyQuoteWidgetProvider.java');
+  assert.match(provider, /DailyQuoteScheduler\.manualRefresh/);
+  const plugin = read('android/app/src/main/java/app/trackly/android/widgets/TracklyWidgetsPlugin.java');
+  assert.match(plugin, /DailyQuoteScheduler\.schedule/);
+  assert.match(plugin, /DailyQuoteScheduler\.cancel/);
+  assert.match(scheduler, /DailyQuote\.nextFromAsset/);
 });
 
 test('Calendar connection announcements contain only connection state', () => {
@@ -155,4 +161,8 @@ test('Calendar connection announcements contain only connection state', () => {
   assert.match(source, /GOOGLE_CALENDAR_CONNECTION_EVENT/);
   assert.match(source, /const detail: GoogleCalendarConnection = \{ connected/);
   assert.doesNotMatch(source, /detail[^\n]*(access_token|refresh_token|calendarId)/);
+  assert.match(source, /export function isGoogleCalendarAuthorizationFailure/);
+  assert.match(source, /message\.includes\('revoked'\)/);
+  const widgetSync = read('src/components/shared/WidgetSync.tsx');
+  assert.match(widgetSync, /isGoogleCalendarAuthorizationFailure\(cause\)/);
 });

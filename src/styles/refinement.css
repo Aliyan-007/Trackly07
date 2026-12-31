@@ -2146,27 +2146,28 @@ input[type='checkbox'] {
 /* High-contrast official-Google button; OAuth and deep links are untouched. */
 .btn-google.google-sign-in-button {
   min-height: 52px;
-  border: 1px solid color-mix(in srgb, var(--t-ink) 42%, var(--t-border));
-  background: var(--t-surface);
-  color: var(--t-ink);
+  border: 1px solid #747775;
+  background: #ffffff;
+  color: #1f1f1f;
   box-shadow: 0 2px 8px rgb(0 0 0 / 10%);
   font-weight: 750;
 }
 .btn-google.google-sign-in-button:hover {
-  border-color: var(--t-accent);
-  background: var(--t-accent-soft);
-  color: var(--t-ink);
+  border-color: #747775;
+  background: #f8f9fa;
+  color: #1f1f1f;
 }
 .btn-google.google-sign-in-button:focus-visible {
   outline: 3px solid var(--t-accent);
   outline-offset: 3px;
 }
 .btn-google.google-sign-in-button:disabled {
-  border-color: var(--t-border);
-  color: var(--t-muted);
+  border-color: #dadce0;
+  background: #f1f3f4;
+  color: #5f6368;
   box-shadow: none;
   cursor: not-allowed;
-  opacity: 0.65;
+  opacity: 1;
 }
 .google-sign-in-button .google-g-icon {
   width: 22px;

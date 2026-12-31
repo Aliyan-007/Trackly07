@@ -20,17 +20,26 @@ final class DailyQuoteScheduler {
     private DailyQuoteScheduler() {}
 
     static void refresh(Context context) {
+        refresh(context, false);
+    }
+
+    static void manualRefresh(Context context) {
+        refresh(context, true);
+    }
+
+    private static void refresh(Context context, boolean advance) {
         Context app = context.getApplicationContext();
         JSONObject current = QuoteCache.read(app);
         if (current == null || !current.optBoolean("enabled", false)) {
+            cancel(app);
             WidgetRenderer.renderAll(app);
             return;
         }
         try {
-            JSONObject quote = DailyQuote.fromAsset(
-                    app,
-                    current.optString("theme", "dark"),
-                    !networkAvailable(app));
+            boolean offline = !networkAvailable(app);
+            JSONObject quote = advance
+                    ? DailyQuote.nextFromAsset(app, current.optString("theme", "dark"), offline)
+                    : DailyQuote.fromAsset(app, current.optString("theme", "dark"), offline);
             QuoteCache.write(app, quote);
             WidgetRenderer.renderAll(app);
             schedule(app);
@@ -47,7 +56,10 @@ final class DailyQuoteScheduler {
     static void restore(Context context) {
         Context app = context.getApplicationContext();
         JSONObject current = QuoteCache.read(app);
-        if (current == null) return;
+        if (current == null) {
+            cancel(app);
+            return;
+        }
         if (!current.optBoolean("enabled", false)) {
             cancel(app);
             WidgetRenderer.renderAll(app);
@@ -56,7 +68,7 @@ final class DailyQuoteScheduler {
         refresh(app);
     }
 
-    private static void schedule(Context context) {
+    static void schedule(Context context) {
         AlarmManager alarms = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
         if (alarms == null) return;
         PendingIntent pending = refreshIntent(context, PendingIntent.FLAG_UPDATE_CURRENT);
@@ -72,7 +84,7 @@ final class DailyQuoteScheduler {
         alarms.setWindow(AlarmManager.RTC_WAKEUP, trigger, trigger + WINDOW_MS, pending);
     }
 
-    private static void cancel(Context context) {
+    static void cancel(Context context) {
         AlarmManager alarms = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
         PendingIntent pending = refreshIntent(context, PendingIntent.FLAG_NO_CREATE);
         if (pending != null) {

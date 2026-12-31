@@ -75,6 +75,7 @@ public final class TracklyWidgetsPlugin extends Plugin {
             JSONObject clean = DailyQuote.sanitize(snapshot, false);
             if (!clean.optBoolean("enabled", false)) throw new IllegalArgumentException();
             QuoteCache.write(getContext(), clean);
+            DailyQuoteScheduler.schedule(getContext());
             WidgetRenderer.renderAll(getContext());
             call.resolve();
         } catch (Exception exception) {
@@ -86,6 +87,7 @@ public final class TracklyWidgetsPlugin extends Plugin {
     @PluginMethod
     public void clearQuote(PluginCall call) {
         QuoteCache.clear(getContext());
+        DailyQuoteScheduler.cancel(getContext());
         WidgetRenderer.renderAll(getContext());
         call.resolve();
     }

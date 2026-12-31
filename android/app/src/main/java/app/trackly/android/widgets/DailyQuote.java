@@ -46,6 +46,23 @@ final class DailyQuote {
         JSONArray quotes = readCollection(context);
         if (quotes == null || quotes.length() == 0) throw new JSONException("empty quote collection");
         int index = Calendar.getInstance().get(Calendar.DAY_OF_YEAR) % quotes.length();
+        return quoteAt(quotes, index, theme, stale);
+    }
+
+    /** Manual refresh advances within the day; the next alarm restores the daily quote. */
+    static JSONObject nextFromAsset(Context context, String theme, boolean stale) throws JSONException {
+        JSONArray quotes = readCollection(context);
+        if (quotes == null || quotes.length() == 0) throw new JSONException("empty quote collection");
+        JSONObject current = QuoteCache.read(context);
+        int currentIndex = current == null ? -1 : current.optInt("index", -1);
+        int index = currentIndex >= 0 && currentIndex < quotes.length()
+                ? (currentIndex + 1) % quotes.length()
+                : Calendar.getInstance().get(Calendar.DAY_OF_YEAR) % quotes.length();
+        return quoteAt(quotes, index, theme, stale);
+    }
+
+    private static JSONObject quoteAt(JSONArray quotes, int index, String theme, boolean stale)
+            throws JSONException {
         JSONObject item = quotes.optJSONObject(index);
         if (item == null) throw new JSONException("invalid quote collection");
         JSONObject quote = new JSONObject();
