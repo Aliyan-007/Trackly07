@@ -2,6 +2,12 @@ name: Trackly Android debug APK
 
 on:
   workflow_dispatch:
+    inputs:
+      capture_only:
+        description: 'Run only the rendered screenshot job'
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: write
@@ -9,6 +15,7 @@ permissions:
 
 jobs:
   assemble-debug:
+    if: github.event.inputs.capture_only != true
     runs-on: windows-latest
     env:
       VITE_SUPABASE_URL: https://ckjjasccnqvtmwiputfp.supabase.co
@@ -195,10 +202,11 @@ jobs:
       - name: Install locked web dependencies
         run: npm ci --no-audit --no-fund
 
-      - name: Install pinned screenshot browser
-        run: |
-          npm install --no-save --package-lock=false playwright@1.51.1
-          npx playwright install --with-deps chromium
+      - name: Install pinned Playwright package
+        run: npm install --no-save --package-lock=false playwright@1.51.1
+
+      - name: Install Chromium and system dependencies
+        run: npx playwright install --with-deps chromium
 
       - name: Capture rendered web views
         env:
