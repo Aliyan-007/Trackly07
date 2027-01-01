@@ -46,6 +46,8 @@ async function recognizeImages(images: OcrImage[]): Promise<string> {
     workerPath: '/ocr/worker.min.js',
     corePath: '/ocr/tesseract-core-lstm.wasm.js',
     langPath: '/ocr/tessdata',
+    // Android packages bundled .gz assets as uncompressed .traineddata files.
+    gzip: false,
   });
   try {
     let text = '';

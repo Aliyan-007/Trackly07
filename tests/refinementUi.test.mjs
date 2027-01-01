@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { parseTimetableText } from '../src/utils/timetableImport.ts';
 
@@ -47,6 +47,13 @@ test('wrapped PDF and OCR metadata stays attached to the class row', () => {
   assert.equal(drafts[1].recurrenceStart, '2027-01-18');
   assert.equal(drafts[1].recurrenceEnd, '2027-05-14');
   assert.ok(drafts.every((draft) => draft.issues.length === 0));
+});
+
+test('OCR language assets use the Android-compatible uncompressed path', () => {
+  const parser = read('src/services/timetableFileParser.ts');
+  assert.match(parser, /gzip: false/);
+  assert.match(parser, /langPath: '\/ocr\/tessdata'/);
+  assert.ok(existsSync(new URL('../public/ocr/tessdata/eng.traineddata', import.meta.url)));
 });
 
 test('Dashboard Add and Tasks share the real task form', () => {
