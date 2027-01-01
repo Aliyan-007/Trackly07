@@ -196,7 +196,7 @@ jobs:
         run: npm ci --no-audit --no-fund
 
       - name: Install pinned Playwright package
-        run: npm install --no-save --package-lock=false playwright@1.51.1
+        run: npm install --no-save --package-lock=false playwright@1.66.1
 
       - name: Install Chromium
         run: npx playwright install chromium
