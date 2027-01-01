@@ -1,11 +1,11 @@
 {
-  "status": "success",
   "copy": "success",
-  "verify": "success",
+  "logBlob": "a072589b8fd96dc3d456272c3f05e90d4de5ff63",
   "error": "",
-  "logBlob": "cdbc888c6eaf8b0e4619646f8b6dfda3c9ed2822",
-  "upload": "success",
   "assemble": "success",
-  "runId": "53042213426",
-  "apkBlob": "3052bb8ae4e6db6e4ff55e47bf74294f89665f3b"
+  "status": "success",
+  "runId": "53080195714",
+  "apkBlob": "7b5123ccdd5cb9df2b6ef08461d8b0c22fd82bf7",
+  "verify": "success",
+  "upload": "success"
 }
