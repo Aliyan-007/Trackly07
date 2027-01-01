@@ -1,0 +1,35 @@
+{
+  "runId": "53082227094",
+  "files": [
+    {
+      "path": ".browser-artifacts/expanded-request/desktop-settings.png",
+      "sha": "025f04aa6b8b633e97e8c0fb00e74d4e7cddf79f",
+      "size": 221677
+    },
+    {
+      "path": ".browser-artifacts/expanded-request/mobile-google-sign-in.png",
+      "sha": "726b957a2b4b211a7a39d7dec00844570f99b203",
+      "size": 28702
+    },
+    {
+      "path": ".browser-artifacts/expanded-request/mobile-settings-notifications.png",
+      "sha": "f1e9cfd65649bd03ed5278ebb5513efa3dfe6660",
+      "size": 51298
+    },
+    {
+      "path": ".browser-artifacts/expanded-request/mobile-settings-widgets.png",
+      "sha": "c3358b3470cbd8fe46240bd1ad5cb6c469b7e7a2",
+      "size": 33469
+    },
+    {
+      "path": ".browser-artifacts/expanded-request/mobile-tasks-add.png",
+      "sha": "098afe490a3955e716c070afbb0eccc00c85800b",
+      "size": 28965
+    },
+    {
+      "path": ".browser-artifacts/expanded-request/results.json",
+      "sha": "0dc00b9134b3e8ca66896388b0056b4caa928de1",
+      "size": 4927
+    }
+  ]
+}
