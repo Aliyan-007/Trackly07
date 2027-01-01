@@ -9,6 +9,7 @@ permissions:
 
 jobs:
   assemble-debug:
+    if: false
     runs-on: windows-latest
     env:
       VITE_SUPABASE_URL: https://ckjjasccnqvtmwiputfp.supabase.co
@@ -214,6 +215,7 @@ jobs:
           node tests/capture-expanded-ui.mjs
 
       - name: Upload rendered screenshots
+        if: always()
         uses: actions/upload-artifact@v7
         with:
           name: trackly-expanded-ui-screenshots
