@@ -9,7 +9,6 @@ permissions:
 
 jobs:
   assemble-debug:
-    if: false
     runs-on: windows-latest
     env:
       VITE_SUPABASE_URL: https://ckjjasccnqvtmwiputfp.supabase.co
@@ -182,7 +181,7 @@ jobs:
   capture-screenshots:
     runs-on: ubuntu-latest
     permissions:
-      contents: write
+      contents: read
     steps:
       - name: Check out current branch
         uses: actions/checkout@v7
@@ -222,48 +221,3 @@ jobs:
           path: .browser-artifacts/expanded-request/
           if-no-files-found: error
           retention-days: 7
-
-      - name: Record screenshot blobs for sandbox retrieval
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          python3 - <<'PY'
-          import base64
-          import json
-          import os
-          from pathlib import Path
-          import urllib.request
-
-          repository = os.environ['GITHUB_REPOSITORY']
-          token = os.environ['GH_TOKEN']
-          files = []
-          for path in sorted(Path('.browser-artifacts/expanded-request').iterdir()):
-              if not path.is_file():
-                  continue
-              data = path.read_bytes()
-              request = urllib.request.Request(
-                  f'https://api.github.com/repos/{repository}/git/blobs',
-                  data=json.dumps({
-                      'content': base64.b64encode(data).decode('ascii'),
-                      'encoding': 'base64',
-                  }).encode('utf-8'),
-                  headers={
-                      'Authorization': f'Bearer {token}',
-                      'Accept': 'application/vnd.github+json',
-                      'Content-Type': 'application/json',
-                  },
-                  method='POST',
-                  )
-              with urllib.request.urlopen(request) as response:
-                  sha = json.load(response)['sha']
-              files.append({'path': str(path), 'sha': sha, 'size': len(data)})
-          Path('screenshot-artifacts.json').write_text(json.dumps({
-              'runId': os.environ['GITHUB_RUN_ID'],
-              'files': files,
-          }, indent=2) + '\n')
-          PY
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add screenshot-artifacts.json
-          git commit -m "Record screenshot blobs $GITHUB_RUN_ID"
-          git push origin "HEAD:$GITHUB_REF_NAME"
