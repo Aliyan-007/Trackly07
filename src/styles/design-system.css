@@ -1,0 +1,448 @@
+/* Final semantic layer for the Midnight/Pearl design system.
+ * Kept after legacy page styles so old color overrides cannot reintroduce a
+ * second accent or decorative surface language. */
+:root {
+  --t-action: var(--warm-orange);
+  --t-on-action: #ffffff;
+  --t-selected: var(--warm-orange);
+  --t-on-selected: #ffffff;
+  --t-focus: var(--warm-orange);
+  --t-card-shadow: none;
+}
+html[data-theme='midnight'],
+html[data-theme='dark'] {
+  --t-action: var(--warm-orange-dark);
+  --t-on-action: #17181a;
+  --t-selected: var(--warm-orange-dark);
+  --t-on-selected: #17181a;
+  --t-focus: var(--warm-orange-dark);
+}
+html[data-theme='pearl'],
+html[data-theme='light'] {
+  --t-action: var(--warm-orange);
+  --t-on-action: #ffffff;
+  --t-selected: var(--warm-orange);
+  --t-on-selected: #ffffff;
+  --t-focus: var(--warm-orange);
+}
+
+html,
+body,
+#root {
+  background: var(--t-bg);
+  color: var(--t-ink);
+}
+.card {
+  border-radius: 14px;
+  box-shadow: var(--t-card-shadow);
+}
+.realtime-schedule {
+  background: var(--t-surface);
+  border-color: color-mix(in srgb, var(--t-info) 32%, var(--t-border));
+}
+.modal-backdrop {
+  background: var(--t-overlay);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+/* One orange action language, including every shared + trigger. */
+.btn-primary,
+.btn-add,
+.action-menu-trigger,
+.calendar-views button.active,
+.theme-options .btn[aria-pressed='true'],
+.nav-link.active,
+.mobile-nav-link.active {
+  border-color: var(--t-action);
+  background: var(--t-action);
+  color: var(--t-on-action);
+}
+.btn-primary,
+.btn-add,
+.action-menu-trigger,
+.theme-options .btn[aria-pressed='true'] {
+  min-width: 48px;
+  min-height: 48px;
+  border-radius: 12px;
+  box-shadow:
+    0 2px 0 color-mix(in srgb, var(--t-action) 72%, #000000),
+    0 5px 12px color-mix(in srgb, var(--t-action) 16%, transparent);
+  transform: translateY(0);
+}
+.btn-primary:hover,
+.btn-add:hover,
+.action-menu-trigger:hover,
+.theme-options .btn[aria-pressed='true']:hover {
+  border-color: var(--t-action);
+  background: color-mix(in srgb, var(--t-action) 88%, var(--t-ink));
+  color: var(--t-on-action);
+  box-shadow:
+    0 3px 0 color-mix(in srgb, var(--t-action) 72%, #000000),
+    0 7px 16px color-mix(in srgb, var(--t-action) 18%, transparent);
+  transform: translateY(-1px);
+}
+.btn-primary:active,
+.btn-add:active,
+.action-menu-trigger:active,
+.theme-options .btn[aria-pressed='true']:active {
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--t-action) 72%, #000000);
+  transform: translateY(2px);
+}
+.btn-primary:focus-visible,
+.btn-add:focus-visible,
+.action-menu-trigger:focus-visible,
+.icon-button:focus-visible,
+.calendar-views button:focus-visible,
+.theme-options .btn:focus-visible {
+  outline: 3px solid var(--t-focus);
+  outline-offset: 3px;
+}
+.btn-primary:disabled,
+.btn-primary:disabled:hover,
+.btn-add:disabled,
+.btn-add:disabled:hover,
+.action-menu-trigger:disabled,
+.action-menu-trigger:disabled:hover,
+.theme-options .btn[aria-pressed='true']:disabled {
+  border-color: var(--t-border);
+  background: color-mix(in srgb, var(--t-primary) 10%, var(--t-surface));
+  color: var(--t-muted);
+  box-shadow: none;
+  transform: none;
+  cursor: not-allowed;
+}
+.action-menu-trigger,
+.btn-add,
+.suggestion,
+.icon-button {
+  min-width: 48px;
+  min-height: 48px;
+}
+.action-menu-trigger,
+.btn-add {
+  flex: 0 0 auto;
+}
+.page-header,
+.page-actions,
+.calendar-actions {
+  align-items: center;
+}
+.page-actions .action-menu,
+.calendar-actions .action-menu {
+  display: inline-flex;
+  align-items: center;
+}
+
+/* Selected controls and important icons stay orange; semantic statuses below
+ * intentionally take precedence for habits, completed tasks, and calendar data. */
+.icon-button[aria-pressed='true'],
+.icon-button.active,
+.note-item.selected,
+.journal-list button.selected {
+  border-color: var(--t-selected);
+  background: color-mix(in srgb, var(--t-selected) 12%, var(--t-surface));
+  color: var(--t-selected);
+  box-shadow: 0 2px 0 color-mix(in srgb, var(--t-selected) 40%, transparent);
+}
+.nav-link.active svg,
+.mobile-nav-link.active svg,
+.icon-button svg,
+.suggestion > svg,
+.dashboard-widget-icon,
+.widget-icon {
+  color: var(--t-action);
+}
+.action-menu-icon svg,
+.page-actions svg {
+  color: var(--t-action);
+}
+/* Orange fills need a contrasting glyph, not another orange icon. */
+.action-menu-trigger svg,
+.btn-add svg,
+.nav-link.active svg,
+.mobile-nav-link.active svg {
+  color: var(--t-on-action);
+}
+.calendar-views button.active,
+.theme-options .btn[aria-pressed='true'] {
+  box-shadow: 0 2px 0 color-mix(in srgb, var(--t-selected) 65%, #000000);
+}
+.calendar-views button.active:active,
+.theme-options .btn[aria-pressed='true']:active {
+  transform: translateY(2px);
+  box-shadow: none;
+}
+
+/* Progress and focus highlights. */
+.progress-track > span,
+progress,
+progress::-webkit-progress-value,
+progress::-moz-progress-bar,
+.week-bar-track,
+.schedule-pulse.active {
+  background: var(--t-action) !important;
+  accent-color: var(--t-action);
+}
+progress {
+  border: 0;
+  border-radius: 99px;
+}
+.input:focus,
+.note-title:focus,
+.note-body:focus,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  border-color: var(--t-focus) !important;
+  outline-color: var(--t-focus);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--t-focus) 16%, transparent);
+}
+::selection {
+  background: color-mix(in srgb, var(--t-action) 25%, transparent);
+}
+
+/* Sage: habits and completed work. */
+.habit-card .progress-track > span,
+.habit-toggle.completed,
+.habit-toggle.completed .habit-check,
+.habit-day[aria-pressed='true'],
+.task-toggle.completed,
+.task-toggle[aria-pressed='true'],
+.task-row[data-status='done'] .task-toggle {
+  border-color: var(--t-success) !important;
+  background: var(--t-success) !important;
+  color: var(--t-on-graphic) !important;
+}
+.habit-color,
+.habit-toggle.completed,
+.habit-day[aria-pressed='true'] {
+  box-shadow: none;
+}
+.task-row[data-status='done'] .task-title {
+  color: var(--t-success);
+}
+
+/* Calm Blue: calendar and informational surfaces, not selected action chrome. */
+.calendar-task,
+.timetable-event,
+.mobile-week-event,
+.day-view article,
+.agenda-view article,
+.month-day-events i,
+.google-calendar-panel,
+.google-calendar-events {
+  border-color: var(--t-info) !important;
+}
+.timetable-event,
+.mobile-week-event,
+.day-view article,
+.agenda-view article {
+  background: color-mix(in srgb, var(--t-info) 10%, var(--t-surface)) !important;
+  color: var(--t-ink);
+}
+.google-calendar-panel .eyebrow,
+.google-calendar-events a {
+  color: var(--t-info);
+}
+.calendar-page-header .calendar-navigation .icon-button,
+.calendar-page-header .calendar-navigation .icon-button:hover {
+  color: var(--t-info);
+}
+
+/* Muted red is reserved for overdue work and destructive status, not decoration. */
+.task-row.overdue,
+.task-row[data-overdue='true'],
+.task-row.overdue .task-title,
+.task-row[data-overdue='true'] .task-meta {
+  color: var(--t-danger) !important;
+}
+.task-row.overdue,
+.task-row[data-overdue='true'] {
+  border-left: 3px solid var(--t-danger);
+  padding-left: 10px;
+}
+.overdue,
+[data-overdue='true'] .task-priority-high {
+  color: var(--t-danger);
+}
+
+/* Journal and Notes are intentionally neutral writing surfaces. */
+.journal-full,
+.journal-full.midnight,
+.journal-full.sage,
+.journal-full.ocean,
+.journal-full.rose,
+.journal-full.lavender,
+.journal-full.sand,
+.journal-full.superhero,
+.journal-full.fairytalemagic,
+.journal-full.princess,
+.journal-full.pirateadventure {
+  --journal-bg: var(--t-bg);
+  --journal-surface: var(--t-surface);
+  --journal-ink: var(--t-ink);
+  --journal-muted: var(--t-muted);
+  --journal-border: var(--t-border);
+  background: var(--t-bg);
+  color: var(--t-ink);
+}
+.journal-full .card,
+.notes-layout .card {
+  background: var(--t-surface);
+  border-color: var(--t-border);
+}
+.journal-full .empty-state {
+  --t-primary: var(--t-action);
+  --t-on-primary: var(--t-on-action);
+  --t-accent: var(--t-action);
+}
+
+/* Imported rows remain identifiable without adding another colored card system. */
+.imported-event-label {
+  display: block;
+  color: var(--t-info);
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 1.35;
+}
+
+/* Timetable import preview: compact editable rows, not a stack of decorative cards. */
+.timetable-import {
+  display: grid;
+  gap: 14px;
+}
+.timetable-import-picker {
+  display: flex;
+  min-height: 76px;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border: 1px dashed var(--t-border);
+  border-radius: 12px;
+  cursor: pointer;
+}
+.timetable-import-picker > span:nth-child(2) {
+  display: grid;
+  flex: 1;
+  gap: 3px;
+}
+.timetable-import-picker small {
+  color: var(--t-muted);
+}
+.timetable-import-preview {
+  display: grid;
+  gap: 12px;
+}
+.timetable-import-preview-heading,
+.timetable-import-row-heading,
+.timetable-import-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.timetable-import-preview-heading {
+  justify-content: space-between;
+}
+.timetable-import-preview-heading h3 {
+  margin: 4px 0 0;
+}
+.timetable-import-rows {
+  display: grid;
+  gap: 10px;
+  max-height: 58vh;
+  overflow: auto;
+  padding-right: 3px;
+}
+.timetable-import-row {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--t-border);
+  border-radius: 12px;
+  background: var(--t-surface);
+}
+.timetable-import-row-heading > b {
+  flex: 1;
+}
+.timetable-import-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 9px;
+}
+.timetable-import-fields label {
+  display: grid;
+  gap: 5px;
+  color: var(--t-muted);
+  font-size: 12px;
+  font-weight: 650;
+}
+.timetable-import-fields .input {
+  min-height: 44px;
+  padding: 9px 10px;
+  font-size: 14px;
+}
+.timetable-import-issues,
+.timetable-import-conflict {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+  color: var(--t-danger);
+  font-size: 12px;
+}
+.timetable-import-conflict {
+  color: var(--t-warning);
+}
+.timetable-import-conflict small {
+  display: block;
+  color: var(--t-muted);
+}
+.timetable-import-actions {
+  justify-content: flex-end;
+}
+
+@media (max-width: 600px) {
+  .timetable-import-picker {
+    flex-wrap: wrap;
+  }
+  .timetable-import-picker .btn {
+    width: 100%;
+  }
+  .timetable-import-preview-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .timetable-import-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .timetable-import-row-heading {
+    flex-wrap: wrap;
+  }
+  .timetable-import-row-heading > b {
+    flex-basis: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn,
+  .btn-primary,
+  .btn-add,
+  .action-menu-trigger,
+  .icon-button,
+  .calendar-views button,
+  .theme-options .btn,
+  .nav-link,
+  .mobile-nav-link {
+    transition: none !important;
+    transform: none !important;
+    box-shadow: none !important;
+  }
+  .btn-primary:active,
+  .btn-add:active,
+  .action-menu-trigger:active,
+  .calendar-views button.active:active,
+  .theme-options .btn[aria-pressed='true']:active {
+    transform: none !important;
+  }
+}

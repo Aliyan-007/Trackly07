@@ -32,7 +32,7 @@ final class DailyQuote {
         out.put("date", WidgetProjection.validDate(source.optString("date", ""))
                 ? source.optString("date") : WidgetProjection.today());
         out.put("updatedAt", text(source, "updatedAt", WidgetProjection.nowIso(), 64));
-        out.put("theme", validTheme(source.optString("theme", "dark")));
+        out.put("theme", WidgetProjection.normalizeTheme(source.optString("theme", "midnight")));
         out.put("stale", stale || !enabled || source.optBoolean("stale", false));
         if (enabled && (out.optString("text", "").length() == 0
                 || out.optString("author", "").length() == 0)) {
@@ -72,7 +72,7 @@ final class DailyQuote {
         quote.put("index", index);
         quote.put("date", WidgetProjection.today());
         quote.put("updatedAt", WidgetProjection.nowIso());
-        quote.put("theme", validTheme(theme));
+        quote.put("theme", WidgetProjection.normalizeTheme(theme));
         quote.put("stale", stale);
         return sanitize(quote.toString(), stale);
     }
@@ -113,9 +113,4 @@ final class DailyQuote {
         return value.length() > maximum ? value.substring(0, maximum) : value;
     }
 
-    private static boolean validTheme(String value) {
-        return value.equals("light") || value.equals("dark") || value.equals("superhero")
-                || value.equals("anime") || value.equals("galaxy") || value.equals("nature")
-                || value.equals("cyberpunk");
-    }
 }

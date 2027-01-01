@@ -61,8 +61,12 @@ test('widget and notification consent default off and invalid themes recover to 
   assert.equal(defaultWidgetSyncPreferences.enabled, false);
   assert.equal(defaultNotificationPreferences.enabled, false);
   assert.equal(defaultNotificationPreferences.hideDetails, true);
-  assert.equal(normalizeTheme('not-a-theme'), 'dark');
-  assert.equal(normalizeTheme('light'), 'light');
+  assert.equal(normalizeTheme('not-a-theme'), 'midnight');
+  assert.equal(normalizeTheme('midnight'), 'midnight');
+  assert.equal(normalizeTheme('pearl'), 'pearl');
+  assert.equal(normalizeTheme('dark'), 'midnight');
+  assert.equal(normalizeTheme('light'), 'pearl');
+  assert.equal(normalizeTheme('superhero'), 'superhero');
 });
 
 test('reminder projection is owner-scoped, allow-listed, and maps both calendar sources', () => {

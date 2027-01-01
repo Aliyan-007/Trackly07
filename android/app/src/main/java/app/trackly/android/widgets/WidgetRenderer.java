@@ -4,6 +4,7 @@ import android.app.PendingIntent;
 import android.appwidget.AppWidgetManager;
 import android.content.ComponentName;
 import android.content.Context;
+import android.graphics.Color;
 import android.net.Uri;
 import android.view.View;
 import android.widget.RemoteViews;
@@ -79,9 +80,11 @@ final class WidgetRenderer {
         if (appWidgetIds == null) return;
         JSONObject snapshot = WidgetCache.read(context);
         if (snapshot == null) snapshot = emptySnapshot();
+        JSONObject savedTheme = ThemeCache.read(context);
         if (kind == WidgetKind.DAILY_QUOTE) {
             JSONObject quote = QuoteCache.read(context);
-            WidgetTheme quoteTheme = WidgetTheme.from(quote != null ? quote : snapshot);
+            WidgetTheme quoteTheme = WidgetTheme.from(
+                    savedTheme != null ? savedTheme : quote != null ? quote : snapshot);
             for (int appWidgetId : appWidgetIds) {
                 RemoteViews views = new RemoteViews(context.getPackageName(), layout(kind));
                 bindQuote(context, views, quote, quoteTheme, appWidgetId);
@@ -89,7 +92,7 @@ final class WidgetRenderer {
             }
             return;
         }
-        WidgetTheme theme = WidgetTheme.from(snapshot);
+        WidgetTheme theme = WidgetTheme.from(savedTheme != null ? savedTheme : snapshot);
         for (int appWidgetId : appWidgetIds) {
             RemoteViews views = new RemoteViews(context.getPackageName(), layout(kind));
             bind(context, views, snapshot, theme, kind, appWidgetId);
@@ -226,7 +229,7 @@ final class WidgetRenderer {
                 stale ? "Saved quote · refresh when you open Trackly" : "",
                 theme.muted);
         views.setViewVisibility(R.id.widget_empty, stale ? View.VISIBLE : View.GONE);
-        text(views, R.id.widget_refresh, "Refresh quote", theme.onAccent);
+        action(views, R.id.widget_refresh, "Refresh quote", theme);
         views.setContentDescription(R.id.widget_refresh, "Refresh today’s Daily Quote");
         click(
                 views,
@@ -303,8 +306,8 @@ final class WidgetRenderer {
                             + (done ? " · Completed" : "");
             views.setViewVisibility(TASK_ROWS[row], View.VISIBLE);
             text(views, TASK_TITLES[row], task.optString("title", "Untitled task"), theme.ink);
-            text(views, TASK_METAS[row], meta, theme.muted);
-            text(views, TASK_TOGGLES[row], done ? "Reopen" : "Complete", theme.onAccent);
+            text(views, TASK_METAS[row], meta, due.compareTo(today) < 0 && !done ? danger(theme) : theme.muted);
+            semanticAction(views, TASK_TOGGLES[row], done ? "Reopen" : "Complete", theme, done);
             views.setContentDescription(
                     TASK_TOGGLES[row], (done ? "Reopen " : "Complete ") + task.optString("title", "task"));
             click(
@@ -332,7 +335,7 @@ final class WidgetRenderer {
                         context,
                         WidgetLinks.tasksAdd(),
                         WidgetLinks.requestCode("add", appWidgetId, 30)));
-        text(views, R.id.widget_quick_add, "Add a task", theme.onAccent);
+        action(views, R.id.widget_quick_add, "Add a task", theme);
         text(views, R.id.widget_open, "All tasks", theme.ink);
         if (stale && !visible.isEmpty()) {
             text(views, R.id.widget_status, "Outdated · changes need a refresh", theme.accent);
@@ -402,7 +405,7 @@ final class WidgetRenderer {
             views.setViewVisibility(EVENT_ROWS[row], View.VISIBLE);
             text(views, EVENT_TITLES[row], event.optString("title", "Untitled event"), theme.ink);
             text(views, EVENT_METAS[row], meta, theme.muted);
-            text(views, EVENT_SOURCES[row], sourceLabel(event), theme.accent);
+            text(views, EVENT_SOURCES[row], sourceLabel(event), info(theme));
             click(
                     views,
                     EVENT_ROWS[row],
@@ -452,7 +455,7 @@ final class WidgetRenderer {
             views.setViewVisibility(HABIT_ROWS[row], View.VISIBLE);
             text(views, HABIT_NAMES[row], habit.optString("name", "Untitled habit"), theme.ink);
             text(views, HABIT_METAS[row], done ? "Completed today" : "Not completed today", theme.muted);
-            text(views, HABIT_TOGGLES[row], done ? "Undo" : "Done", theme.onAccent);
+            semanticAction(views, HABIT_TOGGLES[row], done ? "Undo" : "Done", theme, done);
             views.setContentDescription(
                     HABIT_TOGGLES[row], (done ? "Undo " : "Complete ") + habit.optString("name", "habit"));
             click(
@@ -490,7 +493,7 @@ final class WidgetRenderer {
                         ? "Create a task in Trackly’s existing form. Tasks refresh after saving."
                         : "Sign in to create a task and sync it to your widgets.",
                 theme.muted);
-        text(views, R.id.widget_quick_add, "Add a task", theme.onAccent);
+        action(views, R.id.widget_quick_add, "Add a task", theme);
         text(views, R.id.widget_open, "All tasks", theme.ink);
         click(
                 views,
@@ -568,6 +571,34 @@ final class WidgetRenderer {
         views.setTextColor(id, color);
     }
 
+    private static boolean pearl(WidgetTheme theme) {
+        return theme.backgroundResource == R.drawable.widget_background_pearl;
+    }
+
+    private static int sage(WidgetTheme theme) {
+        return pearl(theme) ? Color.rgb(66, 107, 75) : Color.rgb(130, 168, 137);
+    }
+
+    private static int danger(WidgetTheme theme) {
+        return pearl(theme) ? Color.rgb(168, 78, 78) : Color.rgb(217, 140, 140);
+    }
+
+    private static int info(WidgetTheme theme) {
+        return pearl(theme) ? Color.rgb(66, 107, 150) : Color.rgb(141, 182, 223);
+    }
+
+    private static void action(RemoteViews views, int id, String label, WidgetTheme theme) {
+        views.setInt(id, "setBackgroundColor", theme.accent);
+        text(views, id, label, theme.onAccent);
+    }
+
+    private static void semanticAction(
+            RemoteViews views, int id, String label, WidgetTheme theme, boolean completed) {
+        int color = completed ? sage(theme) : theme.accent;
+        views.setInt(id, "setBackgroundColor", color);
+        text(views, id, label, completed && pearl(theme) ? Color.rgb(255, 255, 255) : theme.onAccent);
+    }
+
     private static void click(RemoteViews views, int id, PendingIntent pendingIntent) {
         if (pendingIntent != null) views.setOnClickPendingIntent(id, pendingIntent);
     }
@@ -592,7 +623,7 @@ final class WidgetRenderer {
             snapshot.put("ownerId", "");
             snapshot.put("date", WidgetProjection.today());
             snapshot.put("updatedAt", "");
-            snapshot.put("theme", "light");
+            snapshot.put("theme", "midnight");
             snapshot.put("syncEnabled", false);
             JSONObject categories = new JSONObject();
             categories.put("tasks", false);

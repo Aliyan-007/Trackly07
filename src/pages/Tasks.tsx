@@ -11,6 +11,7 @@ import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { EmptyState } from '../components/shared/Feedback';
 import { Plus, Search, Trash2, PanelRight, Sparkles } from '../components/shared/Icons';
 import type { Priority, Task } from '../types';
+import { localDate } from '../utils/date';
 
 const priorityClass: Record<Priority, string> = {
   high: 'task-priority-high',
@@ -157,7 +158,12 @@ export function Tasks() {
                   <span>({rows.length})</span>
                 </h2>
                 {rows.map((task) => (
-                  <div key={task.id} className="task-row" data-status={task.status}>
+                  <div
+                    key={task.id}
+                    className={`task-row${task.due < localDate() && task.status !== 'done' ? ' overdue' : ''}`}
+                    data-status={task.status}
+                    data-overdue={task.due < localDate() && task.status !== 'done' ? 'true' : undefined}
+                  >
                     <button
                       aria-label={`${task.status === 'done' ? 'Reopen' : 'Complete'} ${task.title}`}
                       aria-pressed={task.status === 'done'}

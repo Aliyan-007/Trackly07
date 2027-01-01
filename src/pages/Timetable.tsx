@@ -14,8 +14,10 @@ import {
   Sparkles,
   CalendarDays,
   RefreshCw,
+  Upload,
 } from '../components/shared/Icons';
 import { AISchedule } from '../components/timetable/AISchedule';
+import { TimetableImport } from '../components/timetable/TimetableImport';
 import type { ScheduleItem } from '../types';
 import { addDays, getEventDate, localDate, sameEvent, weekStart } from '../utils/date';
 import { useMediaQuery } from '../hooks/useMediaQuery';
@@ -76,6 +78,7 @@ export function Timetable() {
   const [cursor, setCursor] = useState(new Date());
   const [add, setAdd] = useState(false);
   const [ai, setAi] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   const [googleStatus, setGoogleStatus] = useState<GoogleCalendarStatus>({
     configured: false,
     connected: false,
@@ -456,6 +459,12 @@ export function Timetable() {
                 },
               },
               {
+                id: 'import-timetable',
+                label: 'Import Timetable',
+                icon: <Upload size={17} />,
+                onSelect: () => setImportOpen(true),
+              },
+              {
                 id: 'add',
                 label: 'Add',
                 icon: <Plus size={17} />,
@@ -593,7 +602,6 @@ export function Timetable() {
             schedule={schedule}
             tasks={tasks}
             onEdit={setSelected}
-            mondayStart={preferences.weekStartsMonday}
             onMove={(id, changes) => updateSchedule(id, changes)}
           />
         ))}
@@ -622,6 +630,7 @@ export function Timetable() {
       {view === 'agenda' && cloudStatus !== 'loading' && <Agenda start={cursor} events={visible} />}
 
       {ai && <AISchedule onClose={() => setAi(false)} />}
+      {importOpen && <TimetableImport onClose={() => setImportOpen(false)} />}
 
       {selected && (
         <Modal
@@ -632,6 +641,9 @@ export function Timetable() {
           }}
         >
           <div className="stack-form">
+            {selected.source === 'import' && (
+              <p className="imported-event-label">{selected.importLabel || 'Imported timetable session'}</p>
+            )}
             <input
               className="input"
               aria-label="Session title"
@@ -934,7 +946,6 @@ function WeekGrid({
   tasks,
   onEdit,
   onMove,
-  mondayStart,
 }: {
   dates: Date[];
   today: string;
@@ -947,7 +958,6 @@ function WeekGrid({
   }>;
   onEdit: (item: ScheduleItem) => void;
   onMove: (id: string, changes: Partial<ScheduleItem>) => void;
-  mondayStart: boolean;
 }) {
   const now = new Date();
   const current = now.getHours() * 60 + now.getMinutes();
@@ -1001,9 +1011,7 @@ function WeekGrid({
             ))}
 
             {schedule.map((item) => {
-              const eventDate = getEventDate(item, dates[0], mondayStart);
-
-              const column = dates.findIndex((date) => localDate(date) === eventDate);
+              const column = dates.findIndex((date) => sameEvent(item, date));
 
               if (column < 0) return null;
 
@@ -1224,6 +1232,7 @@ function EventBlock({
         {item.start}–{item.end}
       </span>
 
+      {item.source === 'import' && <small className="imported-event-label">{item.importLabel || 'Imported'}</small>}
       {active && <em>Now</em>}
     </button>
   );

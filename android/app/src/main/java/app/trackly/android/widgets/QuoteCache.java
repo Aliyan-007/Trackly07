@@ -48,7 +48,7 @@ final class QuoteCache {
             disabled.put("index", 0);
             disabled.put("date", WidgetProjection.today());
             disabled.put("updatedAt", WidgetProjection.nowIso());
-            disabled.put("theme", current != null ? current.optString("theme", "dark") : "dark");
+            disabled.put("theme", current != null ? current.optString("theme", "midnight") : "midnight");
             disabled.put("stale", true);
             write(context, disabled);
         } catch (JSONException exception) {

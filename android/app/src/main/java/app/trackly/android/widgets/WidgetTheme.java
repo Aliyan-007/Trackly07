@@ -4,7 +4,7 @@ import android.graphics.Color;
 import app.trackly.android.R;
 import org.json.JSONObject;
 
-/** Native equivalents of Trackly's actual Pearl and Midnight design tokens. */
+/** Native copies of Trackly's actual Midnight and Pearl design tokens. */
 final class WidgetTheme {
     final int background;
     final int surface;
@@ -35,35 +35,28 @@ final class WidgetTheme {
     }
 
     static WidgetTheme from(JSONObject snapshot) {
-        String theme = snapshot == null ? "light" : snapshot.optString("theme", "light");
-        boolean midnight =
-                theme.equals("dark")
-                        || theme.equals("superhero")
-                        || theme.equals("galaxy")
-                        || theme.equals("cyberpunk");
-        if (midnight) {
-            // tokens.css: --t-bg #090909, --t-surface #111111, --t-ink #ffffff,
-            // --t-muted #b1b1b1, --t-border #292929, --t-accent #ff5a1f.
+        String theme = snapshot == null ? "midnight" : snapshot.optString("theme", "midnight");
+        theme = WidgetProjection.normalizeTheme(theme);
+        boolean pearl = theme.equals("pearl") || theme.equals("anime") || theme.equals("nature");
+        if (!pearl) {
             return new WidgetTheme(
-                    Color.rgb(9, 9, 9),
-                    Color.rgb(17, 17, 17),
-                    Color.rgb(255, 255, 255),
-                    Color.rgb(177, 177, 177),
-                    Color.rgb(255, 90, 31),
-                    Color.rgb(23, 23, 23),
-                    Color.rgb(41, 41, 41),
+                    Color.rgb(16, 18, 22),
+                    Color.rgb(25, 28, 34),
+                    Color.rgb(243, 244, 246),
+                    Color.rgb(168, 173, 184),
+                    Color.rgb(240, 122, 67),
+                    Color.rgb(23, 24, 26),
+                    Color.rgb(45, 49, 58),
                     R.drawable.widget_background_midnight);
         }
-        // tokens.css Pearl: --t-bg #fbfbfa, --t-surface #ffffff, --t-ink #181817,
-        // --t-muted #6c6b65, --t-border #e7e6e1, --t-accent #ff5a1f.
         return new WidgetTheme(
-                Color.rgb(251, 251, 250),
+                Color.rgb(247, 247, 244),
                 Color.rgb(255, 255, 255),
-                Color.rgb(24, 24, 23),
-                Color.rgb(108, 107, 101),
-                Color.rgb(255, 90, 31),
-                Color.rgb(23, 23, 23),
-                Color.rgb(231, 230, 225),
+                Color.rgb(23, 24, 26),
+                Color.rgb(98, 102, 109),
+                Color.rgb(185, 79, 29),
+                Color.rgb(255, 255, 255),
+                Color.rgb(229, 229, 224),
                 R.drawable.widget_background_pearl);
     }
 }

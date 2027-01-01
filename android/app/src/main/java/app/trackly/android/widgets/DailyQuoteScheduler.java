@@ -38,8 +38,8 @@ final class DailyQuoteScheduler {
         try {
             boolean offline = !networkAvailable(app);
             JSONObject quote = advance
-                    ? DailyQuote.nextFromAsset(app, current.optString("theme", "dark"), offline)
-                    : DailyQuote.fromAsset(app, current.optString("theme", "dark"), offline);
+                    ? DailyQuote.nextFromAsset(app, current.optString("theme", "midnight"), offline)
+                    : DailyQuote.fromAsset(app, current.optString("theme", "midnight"), offline);
             QuoteCache.write(app, quote);
             WidgetRenderer.renderAll(app);
             schedule(app);

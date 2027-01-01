@@ -9,7 +9,7 @@ import type { StudyFileKind } from './studyFileType';
 export { getStudyFileKind, getStudyFileMime, MAX_STUDY_FILE_BYTES } from './studyFileType';
 export type { StudyFileKind } from './studyFileType';
 
-async function extractPdf(file: File): Promise<string> {
+export async function extractPdfText(file: File): Promise<string> {
   const bytes = new Uint8Array(await file.arrayBuffer());
   if (new TextDecoder().decode(bytes.slice(0, 5)) !== '%PDF-') {
     throw new Error('The selected file is not a valid PDF.');
@@ -20,9 +20,44 @@ async function extractPdf(file: File): Promise<string> {
     for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
       const page = await pdf.getPage(pageNumber);
       const content = await page.getTextContent();
-      text += `${content.items.map((item) => ('str' in item ? item.str : '')).join(' ')}\n`;
+      let line = '';
+      for (const item of content.items) {
+        if (!('str' in item)) continue;
+        line += `${item.str} `;
+        if ('hasEOL' in item && item.hasEOL) {
+          text += `${line.trim()}\n`;
+          line = '';
+        }
+      }
+      if (line.trim()) text += `${line.trim()}\n`;
     }
     return text;
+  } finally {
+    await pdf.loadingTask.destroy();
+  }
+}
+
+/** Render pages only when a PDF has no usable selectable-text timetable. */
+export async function renderPdfPages(file: File): Promise<HTMLCanvasElement[]> {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  if (new TextDecoder().decode(bytes.slice(0, 5)) !== '%PDF-') {
+    throw new Error('The selected file is not a valid PDF.');
+  }
+  const pdf = await getDocument({ data: bytes }).promise;
+  const pages: HTMLCanvasElement[] = [];
+  try {
+    for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
+      const page = await pdf.getPage(pageNumber);
+      const viewport = page.getViewport({ scale: 2 });
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.ceil(viewport.width);
+      canvas.height = Math.ceil(viewport.height);
+      const context = canvas.getContext('2d', { alpha: false });
+      if (!context) throw new Error('This PDF page could not be rendered for OCR.');
+      await page.render({ canvas, canvasContext: context, viewport }).promise;
+      pages.push(canvas);
+    }
+    return pages;
   } finally {
     await pdf.loadingTask.destroy();
   }
@@ -63,7 +98,7 @@ async function extractPptx(file: File): Promise<string> {
 
 export async function readStudyFileText(file: File, kind: StudyFileKind): Promise<string> {
   try {
-    return kind === 'pdf' ? await extractPdf(file) : await extractPptx(file);
+    return kind === 'pdf' ? await extractPdfText(file) : await extractPptx(file);
   } catch (error) {
     if (
       error instanceof Error &&

@@ -20,7 +20,7 @@ function revealApp() {
   const background = getComputedStyle(root).getPropertyValue('--t-bg').trim();
   document
     .querySelector('meta[name="theme-color"]')
-    ?.setAttribute('content', background || '#000000');
+    ?.setAttribute('content', background || '#101216');
 }
 
 /**

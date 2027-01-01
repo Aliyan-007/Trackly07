@@ -1,24 +1,33 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="colorPrimary">#171717</color>
-    <color name="colorPrimaryDark">#FBFBFA</color>
-    <color name="colorAccent">#FF5A1F</color>
-    <color name="trackly_background">#FBFBFA</color>
-    <color name="trackly_startup_background">#000000</color>
-    <color name="trackly_surface">#FFFFFF</color>
-    <color name="trackly_ink">#181817</color>
-    <color name="trackly_accent">#FF5A1F</color>
-    <!-- Native copies of the Pearl and Midnight tokens in src/styles/tokens.css. -->
-    <color name="widget_pearl_bg">#FBFBFA</color>
+    <color name="colorPrimary">#B94F1D</color>
+    <color name="colorPrimaryDark">#101216</color>
+    <color name="colorAccent">#F07A43</color>
+    <color name="trackly_background">#101216</color>
+    <color name="trackly_startup_background">#101216</color>
+    <color name="trackly_surface">#191C22</color>
+    <color name="trackly_ink">#F3F4F6</color>
+    <color name="trackly_accent">#F07A43</color>
+    <!-- Native copies of src/styles/tokens.css. -->
+    <color name="widget_pearl_bg">#F7F7F4</color>
     <color name="widget_pearl_surface">#FFFFFF</color>
-    <color name="widget_pearl_ink">#181817</color>
-    <color name="widget_pearl_muted">#6C6B65</color>
-    <color name="widget_pearl_border">#E7E6E1</color>
-    <color name="widget_midnight_bg">#090909</color>
-    <color name="widget_midnight_surface">#111111</color>
-    <color name="widget_midnight_ink">#FFFFFF</color>
-    <color name="widget_midnight_muted">#B1B1B1</color>
-    <color name="widget_midnight_border">#292929</color>
-    <color name="widget_accent">#FF5A1F</color>
-    <color name="widget_on_accent">#171717</color>
+    <color name="widget_pearl_ink">#17181A</color>
+    <color name="widget_pearl_muted">#62666D</color>
+    <color name="widget_pearl_border">#E5E5E0</color>
+    <color name="widget_midnight_bg">#101216</color>
+    <color name="widget_midnight_surface">#191C22</color>
+    <color name="widget_midnight_ink">#F3F4F6</color>
+    <color name="widget_midnight_muted">#A8ADB8</color>
+    <color name="widget_midnight_border">#2D313A</color>
+    <color name="widget_warm_orange">#B94F1D</color>
+    <color name="widget_warm_orange_dark">#F07A43</color>
+    <color name="widget_sage">#426B4B</color>
+    <color name="widget_sage_dark">#82A889</color>
+    <color name="widget_calm_blue">#426B96</color>
+    <color name="widget_calm_blue_dark">#8DB6DF</color>
+    <color name="widget_muted_red">#A84E4E</color>
+    <color name="widget_muted_red_dark">#D98C8C</color>
+    <!-- Default launcher preview/action colors; renderer applies the saved theme. -->
+    <color name="widget_accent">#B94F1D</color>
+    <color name="widget_on_accent">#FFFFFF</color>
 </resources>

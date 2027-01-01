@@ -66,6 +66,27 @@ public final class TracklyWidgetsPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void publishTheme(PluginCall call) {
+        String snapshot = call.getString("snapshot", "");
+        try {
+            if (snapshot.length() == 0 || snapshot.length() > 1024) {
+                throw new IllegalArgumentException();
+            }
+            JSONObject value = new JSONObject(snapshot);
+            String theme = value.optString("theme", "");
+            if (!WidgetProjection.validTheme(theme) || value.length() != 1) {
+                throw new IllegalArgumentException();
+            }
+            // This payload contains no owner, workspace, credentials, or file data.
+            ThemeCache.write(getContext(), theme);
+            WidgetRenderer.renderAll(getContext());
+            call.resolve();
+        } catch (Exception exception) {
+            call.reject("Invalid widget theme");
+        }
+    }
+
+    @PluginMethod
     public void publishQuote(PluginCall call) {
         String snapshot = call.getString("snapshot", "");
         try {
@@ -95,6 +116,7 @@ public final class TracklyWidgetsPlugin extends Plugin {
     @PluginMethod
     public void clear(PluginCall call) {
         WidgetSession.clear(getContext());
+        WidgetCache.clear(getContext());
         WidgetRenderer.renderAll(getContext());
         call.resolve();
     }

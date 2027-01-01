@@ -6,12 +6,12 @@
       name="viewport"
       content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content"
     />
-    <meta name="theme-color" content="#000000" />
+    <meta name="theme-color" content="#101216" />
     <style>
       html.trackly-booting,
       html.trackly-booting body {
-        background: var(--trackly-boot-bg, #090909) !important;
-        color: var(--trackly-boot-ink, #ffffff) !important;
+        background: var(--trackly-boot-bg, #101216) !important;
+        color: var(--trackly-boot-ink, #f3f4f6) !important;
       }
       html.trackly-booting #root {
         min-height: 100dvh;
@@ -19,10 +19,11 @@
     </style>
     <script>
       (() => {
-        const themes = ['light', 'dark', 'superhero', 'anime', 'galaxy', 'nature', 'cyberpunk'];
+        const themes = ['midnight', 'pearl', 'superhero', 'anime', 'galaxy', 'nature', 'cyberpunk'];
+        const aliases = { dark: 'midnight', light: 'pearl' };
         const bootColors = {
-          light: ['#fbfbfa', '#181817'],
-          dark: ['#090909', '#ffffff'],
+          midnight: ['#101216', '#f3f4f6'],
+          pearl: ['#f7f7f4', '#17181a'],
           superhero: ['#071b36', '#eef7ff'],
           anime: ['#fff0f5', '#4f3651'],
           galaxy: ['#09081e', '#f3efff'],
@@ -30,7 +31,8 @@
           cyberpunk: ['#07070d', '#e9ffff'],
         };
         const applyTheme = (theme) => {
-          const safeTheme = themes.includes(theme) ? theme : 'dark';
+          const requested = aliases[theme] || theme;
+          const safeTheme = themes.includes(requested) ? requested : 'midnight';
           const colors = bootColors[safeTheme];
           document.documentElement.dataset.theme = safeTheme;
           document.documentElement.style.setProperty('--trackly-boot-bg', colors[0]);
@@ -42,7 +44,7 @@
           applyTheme(saved?.state?.preferences?.theme);
         } catch {
           // A malformed local preference must not prevent the Midnight startup surface.
-          applyTheme('dark');
+          applyTheme('midnight');
         }
       })();
     </script>

@@ -31,7 +31,15 @@ export interface ScheduleItem {
   kind: 'class' | 'study' | 'event';
   color: string;
   location?: string;
+  /** Recurring classes have a weekday; one-off events also have an explicit date. */
   date?: string;
+  /** Inclusive limits for a recurring imported class. Never inferred from ambiguous text. */
+  recurrenceStart?: string;
+  recurrenceEnd?: string;
+  semester?: string;
+  teacher?: string;
+  source?: 'manual' | 'ai' | 'import';
+  importLabel?: string;
   linkedHabitId?: string;
 }
 export interface Note {
@@ -78,7 +86,7 @@ export type NotificationPreferences = {
 };
 
 export interface Preferences {
-  theme: 'light' | 'dark' | 'superhero' | 'anime' | 'galaxy' | 'nature' | 'cyberpunk';
+  theme: 'midnight' | 'pearl' | 'superhero' | 'anime' | 'galaxy' | 'nature' | 'cyberpunk';
   reminders: { classes: boolean; tasks: boolean; habits: boolean; overdue: boolean };
   weekStartsMonday: boolean;
   widgetSync: WidgetSyncPreferences;

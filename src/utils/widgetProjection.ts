@@ -1,5 +1,5 @@
 import type { Habit, Preferences, ScheduleItem, Task, WidgetSyncPreferences } from '../types';
-import { normalizeWidgetSyncPreferences } from './preferenceDefaults.ts';
+import { normalizeTheme, normalizeWidgetSyncPreferences } from './preferenceDefaults.ts';
 import type { GoogleCalendarEvent, GoogleCalendarStatus } from '../services/googleCalendar';
 export const WIDGET_CALENDAR_DAYS = 14;
 const MAX_WIDGET_TEXT = 240;
@@ -18,8 +18,16 @@ const addDays = (value: Date, amount: number): Date => {
   result.setDate(result.getDate() + amount);
   return result;
 };
-const sameEvent = (item: Pick<ScheduleItem, 'date' | 'day'>, date: Date): boolean =>
-  item.date ? item.date === localDate(date) : item.day === date.getDay();
+const sameEvent = (
+  item: Pick<ScheduleItem, 'date' | 'day' | 'recurrenceStart' | 'recurrenceEnd'>,
+  date: Date,
+): boolean => {
+  const key = localDate(date);
+  if (item.date) return item.date === key;
+  if (item.recurrenceStart && key < item.recurrenceStart) return false;
+  if (item.recurrenceEnd && key > item.recurrenceEnd) return false;
+  return item.day === date.getDay();
+};
 
 export type WidgetTask = {
   id: string;
@@ -366,7 +374,7 @@ export function buildWidgetSnapshot(input: WidgetSnapshotInput): WidgetSnapshot 
     ownerId: widgetSync.enabled ? cleanId(input.ownerId) : '',
     date: today,
     updatedAt: safeNow.toISOString(),
-    theme: input.theme || 'dark',
+    theme: normalizeTheme(input.theme),
     stale: input.stale === true,
     syncEnabled: widgetSync.enabled,
     categories,
@@ -377,7 +385,7 @@ export function buildWidgetSnapshot(input: WidgetSnapshotInput): WidgetSnapshot 
   };
 }
 
-export function emptyWidgetSnapshot(theme: Preferences['theme'] = 'dark'): WidgetSnapshot {
+export function emptyWidgetSnapshot(theme: Preferences['theme'] = 'midnight'): WidgetSnapshot {
   return buildWidgetSnapshot({
     ownerId: '',
     tasks: [],

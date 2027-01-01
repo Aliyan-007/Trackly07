@@ -33,6 +33,15 @@ test('one-off sessions retain their explicit local date', () => {
   assert.equal(sameEvent(dated, new Date(2024, 1, 28, 12)), false);
 });
 
+test('imported recurrence ranges include their boundaries and exclude other weeks', () => {
+  const weekly = { ...session(1), recurrenceStart: '2024-01-08', recurrenceEnd: '2024-01-22' };
+  assert.equal(sameEvent(weekly, new Date(2024, 0, 1, 12)), false);
+  assert.equal(sameEvent(weekly, new Date(2024, 0, 8, 12)), true);
+  assert.equal(sameEvent(weekly, new Date(2024, 0, 15, 12)), true);
+  assert.equal(sameEvent(weekly, new Date(2024, 0, 22, 12)), true);
+  assert.equal(sameEvent(weekly, new Date(2024, 0, 29, 12)), false);
+});
+
 test('local date formatting uses device calendar fields rather than UTC slices', () => {
   const value = new Date(2024, 0, 2, 0, 30);
   assert.equal(localDate(value), '2024-01-02');

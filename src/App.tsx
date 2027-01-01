@@ -78,7 +78,7 @@ function Theme() {
   useEffect(() => {
     document.documentElement.dataset.theme = theme as AppTheme;
     const styles = getComputedStyle(document.documentElement);
-    const background = styles.getPropertyValue('--t-bg').trim() || '#090909';
+    const background = styles.getPropertyValue('--t-bg').trim() || '#101216';
     if (!document.documentElement.classList.contains('trackly-booting')) {
       document.querySelector('meta[name="theme-color"]')?.setAttribute('content', background);
     }

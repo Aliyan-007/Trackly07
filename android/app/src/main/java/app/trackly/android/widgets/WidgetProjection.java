@@ -36,7 +36,7 @@ final class WidgetProjection {
         out.put("ownerId", ownerId);
         out.put("date", validDate(source.optString("date", "")) ? source.optString("date") : today());
         out.put("updatedAt", text(source, "updatedAt", nowIso(), 64));
-        out.put("theme", validTheme(source.optString("theme", "light")));
+        out.put("theme", normalizeTheme(source.optString("theme", "midnight")));
         out.put("syncEnabled", syncEnabled);
         out.put("categories", categories);
         out.put("stale", stale || !syncEnabled || source.optBoolean("stale", false));
@@ -76,7 +76,7 @@ final class WidgetProjection {
         out.put("ownerId", ownerId);
         out.put("date", today());
         out.put("updatedAt", nowIso());
-        out.put("theme", current != null ? validTheme(current.optString("theme", "light")) : "light");
+        out.put("theme", current != null ? normalizeTheme(current.optString("theme", "midnight")) : "midnight");
         out.put("syncEnabled", syncEnabled);
         out.put("categories", categories);
         out.put("stale", stale || !syncEnabled);
@@ -272,14 +272,24 @@ final class WidgetProjection {
         return value != null && value.matches("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}");
     }
 
-    private static boolean validTheme(String value) {
-        return value.equals("light")
+    static String normalizeTheme(String value) {
+        if (value == null) return "midnight";
+        if (value.equals("dark")) return "midnight";
+        if (value.equals("light")) return "pearl";
+        return validTheme(value) ? value : "midnight";
+    }
+
+    static boolean validTheme(String value) {
+        return value != null
+                && (value.equals("midnight")
+                || value.equals("pearl")
+                || value.equals("light")
                 || value.equals("dark")
                 || value.equals("superhero")
                 || value.equals("anime")
                 || value.equals("galaxy")
                 || value.equals("nature")
-                || value.equals("cyberpunk");
+                || value.equals("cyberpunk"));
     }
 
     static boolean validDate(String value) {

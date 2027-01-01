@@ -1,8 +1,53 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { parseTimetableText } from '../src/utils/timetableImport.ts';
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
+
+test('local timetable extraction preserves schedules and skips document headings', () => {
+  const drafts = parseTimetableText(
+    [
+      'Trackly University',
+      'Fall 2026 Timetable',
+      'Subject Day Start Time End Time Location Teacher Semester',
+      'Advanced Data Structures Monday 09:00 10:30 Hall C Dr. Ada Smith Fall 2026',
+      'Linear Algebra Friday 10:00 11:00 Room 8 Dr. Nina Cole Semester: Spring 2027 Start Date: 2027-01-18 End Date: 2027-05-14',
+    ].join('\n'),
+    'university.pdf',
+  );
+  assert.equal(drafts.length, 2);
+  assert.deepEqual(
+    drafts.map(({ subject, day, start, end, location, teacher, semester }) => ({ subject, day, start, end, location, teacher, semester })),
+    [
+      { subject: 'Advanced Data Structures', day: 1, start: '09:00', end: '10:30', location: 'Hall C', teacher: 'Dr. Ada Smith', semester: 'Fall 2026' },
+      { subject: 'Linear Algebra', day: 5, start: '10:00', end: '11:00', location: '8', teacher: 'Dr. Nina Cole', semester: 'Spring 2027' },
+    ],
+  );
+  assert.equal(drafts[0].recurrence, 'weekly');
+  assert.equal(drafts[1].recurrenceStart, '2027-01-18');
+  assert.equal(drafts[1].recurrenceEnd, '2027-05-14');
+  assert.ok(drafts.every((draft) => draft.issues.length === 0));
+});
+
+test('wrapped PDF and OCR metadata stays attached to the class row', () => {
+  const wrapped = [
+    'Subject Day Start Time End Time Location Teacher Semester',
+    'Advanced Data Structures Monday 09:00 10:30 Hall C Dr. Ada Smith',
+    'Fall 2026',
+    'Linear Algebra Friday 10:00 11:00 Room 8 Dr. Nina Cole Semester:',
+    'Spring 2027 Start Date: 2027-',
+    '01-18 End Date: 2027-05-14',
+  ].join('\n');
+  const drafts = parseTimetableText(wrapped, 'wrapped.pdf');
+  assert.equal(drafts.length, 2);
+  assert.equal(drafts[0].semester, 'Fall 2026');
+  assert.equal(drafts[0].teacher, 'Dr. Ada Smith');
+  assert.equal(drafts[1].semester, 'Spring 2027');
+  assert.equal(drafts[1].recurrenceStart, '2027-01-18');
+  assert.equal(drafts[1].recurrenceEnd, '2027-05-14');
+  assert.ok(drafts.every((draft) => draft.issues.length === 0));
+});
 
 test('Dashboard Add and Tasks share the real task form', () => {
   const dashboard = read('src/pages/Dashboard.tsx');
@@ -52,32 +97,32 @@ test('plus menu retains keyboard, outside dismissal, and reduced-motion behavior
   assert.match(menu, /if \(!items\.length\) return/);
 });
 
-test('Pearl and Midnight tokens have one global source and recovered values', () => {
+test('Pearl and Midnight tokens have one global semantic source', () => {
   const tokens = read('src/styles/tokens.css');
   const globalCss = read('src/styles/index.css');
   for (const [token, value] of [
-    ['--t-bg', '#fbfbfa'],
-    ['--t-surface', '#ffffff'],
-    ['--t-ink', '#181817'],
-    ['--t-muted', '#6c6b65'],
-    ['--t-border', '#e7e6e1'],
-    ['--t-primary', '#171717'],
-    ['--t-accent', '#ff5a1f'],
+    ['--pearl-bg', '#f7f7f4'],
+    ['--pearl-surface', '#ffffff'],
+    ['--pearl-ink', '#17181a'],
+    ['--pearl-muted', '#62666d'],
+    ['--pearl-border', '#e5e5e0'],
+    ['--midnight-bg', '#101216'],
+    ['--midnight-surface', '#191c22'],
+    ['--midnight-ink', '#f3f4f6'],
+    ['--midnight-muted', '#a8adb8'],
+    ['--midnight-border', '#2d313a'],
+    ['--warm-orange', '#b94f1d'],
+    ['--sage', '#65866c'],
+    ['--calm-blue', '#527da8'],
+    ['--muted-red', '#a84e4e'],
   ]) {
     assert.match(tokens, new RegExp(`${token}: ${value}`));
   }
-  for (const [token, value] of [
-    ['--t-bg', '#090909'],
-    ['--t-surface', '#111111'],
-    ['--t-ink', '#ffffff'],
-    ['--t-muted', '#b1b1b1'],
-    ['--t-border', '#292929'],
-    ['--t-primary', '#f8f6f0'],
-  ]) {
-    assert.match(tokens, new RegExp(`${token}: ${value}`));
-  }
+  assert.match(tokens, /html\[data-theme='midnight'\]/);
+  assert.match(tokens, /html\[data-theme='pearl'\]/);
   assert.doesNotMatch(globalCss, /html\[data-theme='dark'\]\s*\{\s*--t-bg/);
   assert.match(read('src/main.tsx'), /import '\.\/styles\/tokens\.css'/);
+  assert.match(read('src/main.tsx'), /import '\.\/styles\/design-system\.css'/);
 });
 
 test('startup uses the two-stage centered indicator without delaying an available route', () => {
@@ -94,9 +139,9 @@ test('startup uses the two-stage centered indicator without delaying an availabl
   assert.match(css, /\.centered-loader/);
   assert.match(css, /--t-startup-bg/);
   assert.match(css, /prefers-reduced-motion: reduce/);
-  assert.match(capacitor, /backgroundColor: '#000000'/);
+  assert.match(capacitor, /backgroundColor: '#101216'/);
   assert.match(capacitor, /androidSplashResourceName: 'splash_black'/);
-  assert.match(colors, /name="trackly_startup_background">#000000/);
+  assert.match(colors, /name="trackly_startup_background">#101216/);
 });
 
 test('Journal selected states use palette-local readable foreground and background tokens', () => {

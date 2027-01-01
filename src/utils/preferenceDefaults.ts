@@ -1,20 +1,25 @@
 import type { NotificationPreferences, Preferences, WidgetSyncPreferences } from '../types';
 
-export const DEFAULT_THEME = 'dark' as const;
-export const APP_THEME_IDS = [
-  'light',
-  'dark',
-  'superhero',
-  'anime',
-  'galaxy',
-  'nature',
-  'cyberpunk',
-] as const;
+/** New users default to Midnight. Existing saved values are normalized, never cleared. */
+export const DEFAULT_THEME = 'midnight' as const;
+export const APP_THEME_IDS = ['midnight', 'pearl'] as const;
+export type LegacyThemeId = 'light' | 'dark' | 'superhero' | 'anime' | 'galaxy' | 'nature' | 'cyberpunk';
 
 export function normalizeTheme(value: unknown): Preferences['theme'] {
-  return APP_THEME_IDS.includes(value as (typeof APP_THEME_IDS)[number])
-    ? (value as Preferences['theme'])
-    : DEFAULT_THEME;
+  if (APP_THEME_IDS.includes(value as (typeof APP_THEME_IDS)[number])) {
+    return value as Preferences['theme'];
+  }
+  // Legacy IDs remain a lossless migration path for saved workspaces.
+  if (value === 'dark') return 'midnight';
+  if (value === 'light') return 'pearl';
+  // Preserve explicitly selected alternate palettes instead of silently discarding them.
+  if (
+    typeof value === 'string' &&
+    ['superhero', 'anime', 'galaxy', 'nature', 'cyberpunk'].includes(value)
+  ) {
+    return value as Preferences['theme'];
+  }
+  return DEFAULT_THEME;
 }
 
 export const defaultWidgetSyncPreferences: WidgetSyncPreferences = {
@@ -109,42 +114,19 @@ export function normalizeNotificationPreferences(
       value?.importantTaskReminders,
       defaultNotificationPreferences.importantTaskReminders,
     ),
-    habitReminders: booleanValue(
-      value?.habitReminders,
-      defaultNotificationPreferences.habitReminders,
-    ),
-    calendarReminders: booleanValue(
-      value?.calendarReminders,
-      defaultNotificationPreferences.calendarReminders,
-    ),
+    habitReminders: booleanValue(value?.habitReminders, defaultNotificationPreferences.habitReminders),
+    calendarReminders: booleanValue(value?.calendarReminders, defaultNotificationPreferences.calendarReminders),
     reminderTime: timeValue(value?.reminderTime, defaultNotificationPreferences.reminderTime),
-    taskLeadMinutes: minutesValue(
-      value?.taskLeadMinutes,
-      defaultNotificationPreferences.taskLeadMinutes,
-      10_080,
-    ),
-    eventLeadMinutes: minutesValue(
-      value?.eventLeadMinutes,
-      defaultNotificationPreferences.eventLeadMinutes,
-      10_080,
-    ),
+    taskLeadMinutes: minutesValue(value?.taskLeadMinutes, defaultNotificationPreferences.taskLeadMinutes, 10_080),
+    eventLeadMinutes: minutesValue(value?.eventLeadMinutes, defaultNotificationPreferences.eventLeadMinutes, 10_080),
     quietHours: {
       enabled: booleanValue(quietHours?.enabled, defaultNotificationPreferences.quietHours.enabled),
       start: timeValue(quietHours?.start, defaultNotificationPreferences.quietHours.start),
       end: timeValue(quietHours?.end, defaultNotificationPreferences.quietHours.end),
     },
-    dailyTaskSummary: booleanValue(
-      value?.dailyTaskSummary,
-      defaultNotificationPreferences.dailyTaskSummary,
-    ),
-    dailyHabitSummary: booleanValue(
-      value?.dailyHabitSummary,
-      defaultNotificationPreferences.dailyHabitSummary,
-    ),
-    dailyGeneralSummary: booleanValue(
-      value?.dailyGeneralSummary,
-      defaultNotificationPreferences.dailyGeneralSummary,
-    ),
+    dailyTaskSummary: booleanValue(value?.dailyTaskSummary, defaultNotificationPreferences.dailyTaskSummary),
+    dailyHabitSummary: booleanValue(value?.dailyHabitSummary, defaultNotificationPreferences.dailyHabitSummary),
+    dailyGeneralSummary: booleanValue(value?.dailyGeneralSummary, defaultNotificationPreferences.dailyGeneralSummary),
     hideDetails: booleanValue(value?.hideDetails, defaultNotificationPreferences.hideDetails),
   };
 }

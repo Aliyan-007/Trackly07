@@ -19,14 +19,14 @@ const config: CapacitorConfig = {
       launchShowDuration: 0,
       launchAutoHide: false,
       launchFadeOutDuration: 0,
-      backgroundColor: '#000000',
+      backgroundColor: '#101216',
       androidSplashResourceName: 'splash_black',
       androidScaleType: 'CENTER',
       showSpinner: false,
     },
     StatusBar: {
-      style: 'DARK',
-      backgroundColor: '#000000',
+      style: 'LIGHT',
+      backgroundColor: '#101216',
       overlaysWebView: false,
     },
     Keyboard: {

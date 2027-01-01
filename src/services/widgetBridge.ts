@@ -4,6 +4,7 @@ import { getPublicConfig } from './publicConfig';
 import { isAndroidPlatform } from './platform';
 import type { WidgetSnapshot } from '../utils/widgetProjection';
 import type { DailyQuoteSnapshot } from '../utils/dailyQuoteProjection';
+import type { Preferences } from '../types';
 
 export type WidgetWorkspaceChanged = { ownerId: string };
 
@@ -17,6 +18,7 @@ type NativeWidgets = {
     stale: boolean;
   }) => Promise<void>;
   publishQuote: (options: { snapshot: string }) => Promise<void>;
+  publishTheme: (options: { snapshot: string }) => Promise<void>;
   clear: () => Promise<void>;
   clearQuote: () => Promise<void>;
   refresh: () => Promise<void>;
@@ -59,6 +61,12 @@ export async function publishWidgetSnapshot(snapshot: WidgetSnapshot): Promise<v
     anonKey: config.VITE_SUPABASE_ANON_KEY,
     stale: snapshot.stale || !accessToken,
   });
+}
+
+/** Publish appearance only; this never includes owner or workspace data. */
+export async function publishWidgetTheme(theme: Preferences['theme']): Promise<void> {
+  const native = await nativeWidgets();
+  if (native) await native.publishTheme({ snapshot: JSON.stringify({ theme }) });
 }
 
 /** Publish only public quote fields; no owner, token, or workspace data crosses. */

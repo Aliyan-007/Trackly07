@@ -1,4 +1,4 @@
-import { themes, type AppTheme } from '../themes/themeConfig';
+import { legacyThemes, themes, type AppTheme } from '../themes/themeConfig';
 import { useEffect, useState } from 'react';
 import { Link } from 'wouter';
 import { Page } from '../layouts/AppLayout';
@@ -88,6 +88,7 @@ export function Settings() {
   const { user, updateProfile, signOut, configured } = useAuth();
   const { status } = useCloudSync();
   const native = isAndroidPlatform();
+  const savedLegacyTheme = legacyThemes.find((theme) => theme.id === preferences.theme);
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(
     user?.user_metadata?.full_name || user?.email?.split('@')[0] || '',
@@ -343,6 +344,17 @@ export function Settings() {
                   <span aria-hidden="true">{theme.icon}</span> {theme.label}
                 </button>
               ))}
+              {savedLegacyTheme && (
+                <button
+                  title={savedLegacyTheme.description}
+                  aria-pressed
+                  className="btn btn-primary"
+                  onClick={() => setPreferences({ theme: savedLegacyTheme.id })}
+                >
+                  <span aria-hidden="true">{savedLegacyTheme.icon}</span>{' '}
+                  {savedLegacyTheme.label} (saved legacy)
+                </button>
+              )}
             </div>
           </section>
 

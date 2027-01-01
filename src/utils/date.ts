@@ -32,12 +32,26 @@ export const weekStart = (date: Date, mondayStart = true) => {
   return addDays(date, -((date.getDay() - firstDay + 7) % 7));
 };
 
-export const sameEvent = (item: Pick<ScheduleItem, 'date' | 'day'>, date: Date) =>
-  item.date ? item.date === localDate(date) : item.day === date.getDay();
+export const sameEvent = (
+  item: Pick<ScheduleItem, 'date' | 'day' | 'recurrenceStart' | 'recurrenceEnd'>,
+  date: Date,
+) => {
+  const key = localDate(date);
+  if (item.date) return item.date === key;
+  if (item.recurrenceStart && key < item.recurrenceStart) return false;
+  if (item.recurrenceEnd && key > item.recurrenceEnd) return false;
+  return item.day === date.getDay();
+};
 
 export const getEventDate = (item: ScheduleItem, referenceDate: Date, mondayStart = true) => {
   if (item.date) return item.date;
   const start = weekStart(referenceDate, mondayStart);
+  for (let offset = 0; offset < 7; offset += 1) {
+    const candidate = addDays(start, offset);
+    if (sameEvent(item, candidate)) return localDate(candidate);
+  }
+  // The caller still checks sameEvent before rendering. This fallback only
+  // supplies a readable value to the edit form outside a recurrence window.
   const offset = (item.day - start.getDay() + 7) % 7;
   return localDate(addDays(start, offset));
 };

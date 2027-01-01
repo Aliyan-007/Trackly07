@@ -17,6 +17,7 @@ import {
   clearWidgetSnapshot,
   publishDailyQuote,
   publishWidgetSnapshot,
+  publishWidgetTheme,
 } from '../../services/widgetBridge';
 import { addDays, localDate } from '../../utils/date';
 import { buildWidgetSnapshot, type WidgetCalendarState } from '../../utils/widgetProjection';
@@ -47,6 +48,13 @@ export function WidgetSync() {
   const [calendarRevision, setCalendarRevision] = useState(0);
   const [quoteDate, setQuoteDate] = useState(() => localDate());
   const previousAuthOwner = useRef<string | null>(ownerId);
+
+  // Appearance is independent of private widget sharing and authentication.
+  // This keeps all five widgets on Trackly's saved theme, never Android dark mode.
+  useEffect(() => {
+    if (!native) return;
+    void publishWidgetTheme(theme).catch(() => undefined);
+  }, [native, theme]);
 
   // The quote is public and account-independent. A local midnight timer keeps
   // an open app current; Android's inexact alarm handles closed-app refreshes.
