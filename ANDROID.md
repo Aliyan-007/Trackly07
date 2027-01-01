@@ -4,11 +4,11 @@
 
 The active root React 19 + TypeScript + Vite application is packaged with **Capacitor 8.7.2**. The legacy `trackly/` snapshot is not an input to this work and was not modified. The Android project is present under `android/`, and `npx cap sync android` completed successfully.
 
-A real debug APK was built successfully on GitHub Actions using JDK 21, Android SDK 36, and Gradle 8.14.3 from source commit `a027993`. The current deliverable is `dist/apk/Trackly-debug.apk` (6,775,918 bytes; SHA-256 `611d79968bcf24333ec941a53cc68afb4be1e91988bc5ded9b19e72aa87364aa`), with an identical copy at the repository root as `Trackly-debug.apk`. It comes from hosted run `52817368285`; GitHub Actions artifact `18268845975` (`trackly-debug-apk`) was active when retrieved. The hosted `apksigner` and `aapt` checks passed. The APK was recovered from the workflow's recorded Git blob and checked locally for ZIP/CRC integrity and for the updated Assistant, shared empty states, calendar markup, and Today navigation in its packaged web assets. The local sandbox still has no Java/JDK, Gradle executable, Android SDK, `adb`, device, or emulator, so installation, launch, OAuth callbacks, and live backend flows remain unverified on a device.
+The hardened source was built successfully on GitHub Actions using JDK 21, Android SDK 36, and Gradle 8.14.3. The final combined run is [53082779526](https://github.com/Aliyan-007/Trackly07/actions/runs/53082779526), with run head `65e7c43`; both `assemble-debug` and `capture-screenshots` succeeded. The current APK is GitHub Actions artifact `18377859287` (`trackly-debug-apk`), active when inspected. It was recovered through the workflow's recorded Git blob to `.browser-artifacts/final-apk/Trackly-debug.apk` (6,902,513 bytes; SHA-256 `b3866eaf014aea80c1f6bc2212475bafb56a73e2eadab66b9d98a64fd5f66dbf`). Hosted `apksigner` and `aapt` checks passed; local ZIP/CRC integrity also passed. The build-result commit `fc95f9e` records APK blob `b1749d231d6feae22a976d712f02a4e756dd7599` and log blob `d20935f6706f4215a424fa8fdd878f0ae517380c`; the log reports `BUILD SUCCESSFUL in 1m 57s`. The local sandbox still has no `adb`, device, or emulator, so installation, launch, OAuth callbacks, native launcher behavior, and live backend flows remain unverified on a device. The tracked historical `dist/apk/Trackly-debug.apk` is not a substitute for this newly built artifact.
 
-## Native OAuth candidate — not device-verified
+## Historical APKs — not current evidence
 
-Commit `14177c3` is a candidate hardening change, not a verified Google OAuth fix. Hosted run `52803560197` built and verified a separate candidate APK, artifact `18262978334`; the local ignored copy is `Trackly-candidate-14177c3.apk` (6,767,726 bytes; SHA-256 `5fe2a1deb6bda2392c8d35c4b726729e6bb561f0023b155b88a2f8e9bd4a2805`). It has package `app.trackly.android`, version `1.0.0`/`1`, a v2 signature, and debug certificate DER SHA-256 `29c8e3f40cdafef15cd6c728df13fd66a3f8e210648af8bded0de1b8360ba1f7`. The tracked `Trackly-debug.apk` files remain the prior redesign build. No device or emulator is available here, so the candidate's real Android Google return, PKCE exchange, and session restoration have not been tested.
+Older candidate and redesign APKs, including run `52803560197` and the tracked files under `dist/apk/`, are historical artifacts. They are not the final hardened build described above and must not be used to claim current widget, quote, notification, or Google sign-in validation. No older APK was installed or tested on a device or emulator in this environment.
 
 ## Architecture and native configuration
 
@@ -106,7 +106,7 @@ Install it on a connected device/emulator with:
 adb install dist/apk/Trackly-debug.apk
 ```
 
-This hosted debug build uses an Android Debug certificate (SHA-256 `13:b4:cf:6b:58:e3:cd:19:31:9b:e7:0a:b4:96:7c:c6:41:47:b1:c4:77:a5:1a:ed:7d:5b:11:83:0c:93:24:b0`), which differs from the earlier baseline APK. Uninstall an older differently signed debug copy first; signature-compatible updates require reusing the original debug keystore.
+The final workflow runs `apksigner verify --verbose --print-certs` and `aapt dump badging` on the newly assembled APK before uploading it. Those hosted checks passed. The local sandbox does not provide `apksigner` or `aapt`, so older certificate values in historical notes are not presented as current APK metadata. If an older debug copy has a different signature, uninstall it first; signature-compatible updates require the original debug keystore.
 
 The debug build and hosted APK verification were run successfully on GitHub Actions. The `adb install` command was **not run** because this sandbox has no device, emulator, or `adb`.
 
@@ -132,15 +132,12 @@ For a version bump, update `package.json`, `android/app/build.gradle` (`versionC
 
 ## Verification performed in this environment
 
-- `npm test`: **61 tests passed, 0 failed** (mocked mobile UI, authentication, responsive layout, loading, native PKCE/deep-link configuration, and native configuration checks, plus assistant authorization/rate limiting/CORS/timeouts, conversation persistence/isolation, welcome delivery, date handling, and file MIME rules).
-- `npm run build`: TypeScript and Vite production build passed; route-level code splitting and on-demand PDF/PPTX parser loading are enabled.
-- Browser validation: existing mocked e2e **18/18**, Assistant conversations **5/5**, journal/auth keyboard checks **5/5**, geometry checks **52/52**, and the 154-route responsive sweep found no document overflow, out-of-viewport elements, or browser errors. Pearl/Midnight persistence, reduced motion, and empty-state checks also passed.
-- The hosted `npx cap sync android` step completed during run `52817368285`; the workflow then assembled the APK and uploaded artifact `18268845975`.
-- Hosted run `52817368285`: `gradlew.bat :app:assembleDebug --no-daemon`, `apksigner verify`, and `aapt dump badging` all passed.
-- Local inspection of the retrieved APK confirmed a valid ZIP/CRC set and the updated packaged web assets. The hosted Android tools performed the package and signature verification; no local `apksigner` or `aapt` executable is available.
-- The hosted build used the public runtime configuration written by the workflow. No device installation, live Supabase/Netlify/Storage/Realtime/AI/email request, or ordinary-device performance validation was performed.
-- `npm audit --summary` and `npm audit --omit=dev --summary`: each reported **0 vulnerabilities**. No `npm audit fix` was run.
-- No live Supabase/Netlify/Resend/AI requests were made by the tests.
+- `npm test`: **106 tests passed, 0 failed**. The final hosted `assemble-debug` job also ran the mocked regression suite successfully.
+- `npm run build` and `npx cap sync android`: both passed locally; the final hosted run repeated the TypeScript/Vite build and Capacitor sync before assembling the APK.
+- Rendered web evidence from run `53082482891`: five PNGs under `.browser-artifacts/expanded-request/` were retrieved and visually inspected. `results.json` records all five captures, no overlays, and no capture errors. The workspace images are explicitly **local-demo** renders; the Google image uses a synthetic capture-only public config and shows the enabled white Google button. These are browser web views, **not Android launcher or device screenshots**.
+- Final combined run [53082779526](https://github.com/Aliyan-007/Trackly07/actions/runs/53082779526): the capture job passed the same five-capture assertions and uploaded `trackly-expanded-ui-screenshots` artifact `18378384113`; the APK job passed assembly, package/signature verification, upload, and result recording. The visual inspection above is from the immediately preceding diagnostic run using the same capture harness.
+- The recovered final APK passed local ZIP/CRC integrity inspection. DEX inspection found the Daily Quote provider, scheduler, refresh/restore receivers, and notification projection classes. Hosted `apksigner` and `aapt` performed the package and debug-signature checks; no local `apksigner`, `aapt`, or `adb` executable is available.
+- The regression tests and screenshot harness use mocked or local routes. No device installation, live Supabase/Netlify/Storage/Realtime/AI/email request, live Google authorization, or ordinary-device performance validation was performed.
 
 The Vite build retains large-chunk warnings for the analytics bundle, PDF worker, and lazy parser. These are performance warnings, not build failures; ordinary-device performance still needs measurement.
 
